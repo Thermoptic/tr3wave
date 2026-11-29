@@ -178,7 +178,7 @@ mod tests {
     #[test]
     fn a_module_plays_its_note_for_its_length_and_names_itself() {
         let (mut source, meta) = TrackerSource::open(&fixture("sine.mod")).unwrap();
-        assert_eq!((meta.title.as_deref(), meta.codec.as_deref(), meta.length_ms), (Some("tr3wave test"), Some("MOD"), Some(1_920)));
+        assert_eq!((meta.title.as_deref(), meta.codec.as_deref(), meta.length_ms), (Some("sine test"), Some("MOD"), Some(1_920)));
         let mut out = Vec::new();
         while let Status::Data = source.next(&mut out).unwrap() {}
         let secs = out.len() as f32 / 2.0 / RATE as f32;
