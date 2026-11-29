@@ -1,0 +1,52 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/tr3wave-core",
+    "crates/tr3wave-audio",
+    "crates/tr3wave-draw",
+    "apps/tr3wave",
+]
+
+[workspace.package]
+version = "1.1.0"
+edition = "2021"
+rust-version = "1.96"
+authors = ["tr3wave"]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/Thermoptic/tr3wave"
+
+[workspace.dependencies]
+tr3wave-core = { path = "crates/tr3wave-core" }
+tr3wave-audio = { path = "crates/tr3wave-audio" }
+tr3wave-draw = { path = "crates/tr3wave-draw" }
+symphonia = { version = "0.5", features = ["all", "opt-simd"] }
+libloading = "0.8"
+rustysynth = "1.3"
+midly = "0.5"
+# ReplayGain scanning: EBU R128 loudness, pure Rust.
+ebur128 = "0.1"
+rustfft = "6"
+image = { version = "0.25", default-features = false, features = ["bmp", "png", "gif", "jpeg", "ico"] }
+# Wayland: with the title bars winit draws for dialogs where the desktop
+# draws none (GNOME).
+winit = { version = "0.30", default-features = false, features = ["x11", "wayland", "wayland-dlopen", "wayland-csd-adwaita", "rwh_06"] }
+softbuffer = { version = "0.4", default-features = false, features = ["x11", "x11-dlopen", "wayland", "wayland-dlopen"] }
+fontdue = "0.9"
+# Only the renderer: SVG <text> is not drawn, skins outline their text.
+resvg = { version = "0.49", default-features = false, features = ["raster-images"] }
+crossbeam-channel = "0.5"
+parking_lot = "0.12"
+fastrand = "2"
+ureq = "2"
+serde_json = "1"
+lofty = "0.25"
+log = "0.4"
+env_logger = { version = "0.11", default-features = false, features = ["auto-color", "humantime"] }
+jiff = "0.2"
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+codegen-units = 4

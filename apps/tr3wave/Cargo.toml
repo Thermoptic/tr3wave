@@ -1,0 +1,70 @@
+[package]
+name = "tr3wave"
+description = "A desktop music player in one window"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["audio", "music-player"]
+categories = ["multimedia::audio"]
+
+[[bin]]
+name = "tr3wave"
+path = "src/main.rs"
+
+[dependencies]
+tr3wave-core.workspace = true
+tr3wave-audio.workspace = true
+tr3wave-draw.workspace = true
+winit.workspace = true
+softbuffer.workspace = true
+fontdue.workspace = true
+image.workspace = true
+crossbeam-channel.workspace = true
+parking_lot.workspace = true
+rustfft.workspace = true
+fastrand.workspace = true
+serde_json.workspace = true
+log.workspace = true
+env_logger.workspace = true
+jiff.workspace = true
+
+# X11, D-Bus: Linux and the other Unix systems, not macOS. Cargo cannot
+# see the `linux_like` cfg that build.rs sets, so it is spelled out here.
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+x11rb = { version = "0.13", features = ["shape"] }
+zbus = { version = "5", default-features = false, features = ["blocking-api", "async-io"] }
+# The tray icon (StatusNotifierItem), on the same zbus and executor.
+ksni = { version = "0.3", default-features = false, features = ["async-io", "blocking"] }
+# Wayland beside winit, on its connection: the windows winit cannot make
+# (see platform/wayland.rs). The versions winit and softbuffer use.
+wayland-client = "0.31"
+wayland-backend = { version = "0.3", features = ["client_system"] }
+wayland-protocols = { version = "0.32", features = ["client", "unstable", "staging"] }
+# Where COSMIC has the main window (protocols/, from cosmic-protocols).
+wayland-scanner = "0.31"
+# The bar: a layer of the desktop (wlr-layer-shell), as panels are.
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+wayland-cursor = "0.31"
+# winit's toolkit, for the xdg_surface of its main window that the menus,
+# the equalizer and the playlist are popups of.
+smithay-client-toolkit = { version = "0.19", default-features = false }
+memmap2 = "0.9"
+
+# System fonts through CoreText, and Finder's Apple Events.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-core-text = { version = "0.3.2", default-features = false, features = ["std", "CTFont", "CTFontDescriptor"] }
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFString", "CFURL", "CFCGTypes"] }
+# Files Finder opens with tr3wave, as Apple Events.
+objc2 = "0.6"
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSAppleEventManager", "NSAppleEventDescriptor", "NSNotification", "NSString", "NSURL", "objc2-core-services"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Security", "Win32_System_Console", "Win32_System_DataExchange", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Pipes", "Win32_System_Power", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.62", features = ["Foundation", "Media", "Media_Playback", "Storage", "Storage_Streams", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging"] }
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1.34"

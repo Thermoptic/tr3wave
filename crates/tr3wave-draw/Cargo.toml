@@ -1,0 +1,14 @@
+[package]
+name = "tr3wave-draw"
+description = "Bitmap, SVG pictures, cursors and shapes for the player's drawing"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+image.workspace = true
+log.workspace = true
+resvg.workspace = true

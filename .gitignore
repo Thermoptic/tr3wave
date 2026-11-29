@@ -1,0 +1,11 @@
+/target
+*.exe
+*.wsz
+!/skins/*.wsz
+/local/
+*.swp
+/dist
+__pycache__/
+*.pyc
+.metrics/
+/skins/Winamp_Classic_Amber.wsz
