@@ -190,7 +190,8 @@ mod tests {
     fn drawn(kind: PanelKind, page: Option<usize>) -> Bitmap {
         let mut model = Model::for_tests();
         model.settings_mut().row_gap = 5;
-        let mut panel = Panel::open(kind, &model);
+        let mut panel =
+            if kind == PanelKind::Preferences { Panel::preferences_with_fixed_lists(&model) } else { Panel::open(kind, &model) };
         if let Some(n) = page {
             panel.form_mut().select_page(n);
         }

@@ -91,6 +91,18 @@ pub enum Panel {
 }
 
 impl Panel {
+    /// Preferences with a fixed list of sound devices and typefaces, so a picture of it is the same on every computer.
+    #[cfg(test)]
+    pub(crate) fn preferences_with_fixed_lists(model: &Model) -> Panel {
+        let devices = ["Default device", "Speakers", "Headphones"]
+            .map(|n| Device { label: n.to_string(), name: if n == "Default device" { "default".to_string() } else { n.to_lowercase() } })
+            .to_vec();
+        let typefaces = [("Segoe UI", false), ("Arial", false), ("Verdana", false), ("Consolas", true), ("Courier New", true)]
+            .map(|(n, t)| (n.to_string(), t))
+            .to_vec();
+        Panel::Prefs(Preferences::new_with(model.settings(), devices, typefaces, FileTypes::from_env(), &model.keymap))
+    }
+
     pub fn open(kind: PanelKind, model: &Model) -> Panel {
         match kind {
             PanelKind::JumpToFile => Panel::Jump(JumpToFile::new(model)),
@@ -814,7 +826,18 @@ fn field_row(form: &mut Form<Act>, page: usize, x: i32, y: i32, w: i32, f: Field
 const DEVICE_ROWS: i32 = 4;
 
 impl Preferences {
-    fn new(s: &Settings, mut devices: Vec<Device>, file_types: FileTypes, keymap: &crate::keymap::Keymap) -> Preferences {
+    fn new(s: &Settings, devices: Vec<Device>, file_types: FileTypes, keymap: &crate::keymap::Keymap) -> Preferences {
+        Preferences::new_with(s, devices, crate::font::available(), file_types, keymap)
+    }
+
+    /// The window with the sound devices and the typefaces it lists given, not asked of the computer.
+    fn new_with(
+        s: &Settings,
+        mut devices: Vec<Device>,
+        typefaces: Vec<(String, bool)>,
+        file_types: FileTypes,
+        keymap: &crate::keymap::Keymap,
+    ) -> Preferences {
         use crate::widgets::ROW_CARD as RH;
         let w = 740;
         let mut form = Form::new(w, 0);
@@ -943,7 +966,7 @@ impl Preferences {
                 Section::Font => {
                     form.add_on(page, Rect::new(x0, y, cw, 20), Widget::Label { text: "TYPEFACE".into(), dim: true });
                     y += 26;
-                    fonts = crate::font::available();
+                    fonts = typefaces.clone();
                     let rows: Vec<String> =
                         fonts.iter().map(|(name, terminal)| format!("{name}\t{}", if *terminal { "Terminal" } else { "Text" })).collect();
                     let current = fonts.iter().position(|(name, _)| *name == s.font_family);
