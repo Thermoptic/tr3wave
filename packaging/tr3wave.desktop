@@ -1,0 +1,25 @@
+[Desktop Entry]
+Type=Application
+Name=tr3wave
+GenericName=Audio Player
+Comment=One-window music player with a folder-tree media library
+Exec=tr3wave %U
+Icon=tr3wave
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=music;player;mp3;flac;library;
+MimeType=audio/mpeg;audio/mp3;audio/flac;audio/x-flac;audio/ogg;audio/x-vorbis+ogg;audio/vorbis;audio/x-opus+ogg;audio/opus;audio/mp4;audio/x-m4a;audio/aac;audio/wav;audio/x-wav;audio/x-aiff;audio/x-matroska;audio/midi;audio/x-midi;audio/x-mod;audio/x-xm;audio/x-s3m;audio/x-it;audio/x-stm;audio/x-mpegurl;audio/mpegurl;application/vnd.apple.mpegurl;audio/x-scpls;application/xspf+xml;application/x-cue;
+StartupWMClass=tr3wave
+Actions=PlayPause;Next;Previous;
+
+[Desktop Action PlayPause]
+Name=Play/Pause
+Exec=tr3wave /PLAYPAUSE
+
+[Desktop Action Next]
+Name=Next
+Exec=tr3wave /NEXT
+
+[Desktop Action Previous]
+Name=Previous
+Exec=tr3wave /PREV

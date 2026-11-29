@@ -91,7 +91,6 @@ mod linux {
     /// The desktop entry packages install, and the one written when none is.
     const ID: &str = "tr3wave.desktop";
     const ENTRY: &str = include_str!("../../../packaging/tr3wave.desktop");
-    const SKIN_TYPES: &str = include_str!("../../../packaging/tr3wave-draw.xml");
     const SECTION: &str = "[Default Applications]";
 
     /// The XDG folders that say which program opens a file.
@@ -167,11 +166,6 @@ mod linux {
             let apps = self.data.join("applications");
             std::fs::create_dir_all(&apps)?;
             std::fs::write(apps.join(ID), entry_for(&exe.to_string_lossy()))?;
-            let mime = self.data.join("mime");
-            std::fs::create_dir_all(mime.join("packages"))?;
-            std::fs::write(mime.join("packages").join("tr3wave-draw.xml"), SKIN_TYPES)?;
-            // Skins are types of our own; without the tool they open as zips.
-            let _ = std::process::Command::new("update-mime-database").arg(&mime).status();
             Ok(())
         }
     }
