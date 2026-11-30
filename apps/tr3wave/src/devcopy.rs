@@ -1,6 +1,7 @@
 //! Copy playlist to device: every file of the playlist is copied to a folder the user picks, either
-//! under its own name or with its place in the playlist in front of the name (`001_`, `002_` …), so
-//! a player that sorts by name plays them in the order of the playlist. The copying runs on a thread
+//! under its own name, or with its place in the playlist in front of the name (`001_`, `002_` …), so
+//! a player that sorts by name plays them in the order of the playlist, or with the files shuffled first,
+//! for a player (a shuffle iPod, say) whose order should not follow the playlist. The copying runs on a thread
 //! of its own; a window shows how far it has come and can stop it.
 
 use crate::dialogs::DialogKind;
@@ -80,6 +81,13 @@ pub fn names(files: &[PathBuf], numbered: bool) -> Vec<String> {
         .collect()
 }
 
+/// The files in a random order.
+pub fn shuffled(files: &[PathBuf]) -> Vec<PathBuf> {
+    let mut out = files.to_vec();
+    fastrand::shuffle(&mut out);
+    out
+}
+
 /// Whether `a` and `b` are the same file on disk.
 fn same_file(a: &Path, b: &Path) -> bool {
     match (a.canonicalize(), b.canonicalize()) {
@@ -140,20 +148,20 @@ impl Model {
         }
     }
 
-    /// Starts copying the playlist to `dir`; the folder and the way of naming are remembered.
-    pub fn start_copy(&mut self, dir: &str, numbered: bool) {
+    /// Starts copying `files` (in the order they are to be numbered) to `dir`; the folder and the way of naming
+    /// (0 keep, 1 playlist order, 2 random order) are remembered.
+    pub fn start_copy(&mut self, dir: &str, naming: usize, files: Vec<PathBuf>) {
         let dir = dir.trim();
         if self.copy.is_running() || dir.is_empty() {
             return;
         }
         self.settings_mut().copy_dir = dir.to_string();
-        self.settings_mut().copy_numbered = numbered;
-        let files = self.playlist_files();
+        self.settings_mut().copy_naming = naming as i32;
         if files.is_empty() {
             return self.flash("NO FILES IN THE PLAYLIST TO COPY");
         }
         let (names, dir, events, cancel, total) =
-            (names(&files, numbered), PathBuf::from(dir), self.events.clone(), Arc::new(AtomicBool::new(false)), files.len());
+            (names(&files, naming > 0), PathBuf::from(dir), self.events.clone(), Arc::new(AtomicBool::new(false)), files.len());
         let stop = cancel.clone();
         let spawned = std::thread::Builder::new().name("tr3wave-copy".into()).spawn(move || {
             let sum = copy_all(&files, &names, &dir, &stop, &|done| {
@@ -237,10 +245,13 @@ pub struct CopyPanel {
     /// The files of the playlist, read again when the playlist changes.
     files: Vec<PathBuf>,
     seen_list: Option<u64>,
-    /// The first files as they are named under each rule: (before, after) for keeping the names, then for the order.
-    examples: [Vec<(String, String)>; 2],
-    /// The files get their place in the playlist in front of the name.
-    numbered: bool,
+    /// The same files in a random order, shuffled again when the list changes or Random order is picked.
+    random: Vec<PathBuf>,
+    /// The first files as they are named under each rule: (before, after) for keeping the names, for the
+    /// playlist order, and for the random order.
+    examples: [Vec<(String, String)>; 3],
+    /// 0 keep the names, 1 playlist order, 2 random order.
+    naming_mode: usize,
     /// The folder of the settings the field last took from them (a folder picked in the dialog arrives there).
     seen_dir: String,
     shown: View,
@@ -263,12 +274,12 @@ impl CopyPanel {
             Widget::Button { label: "Browse…".into(), action: Act::CopyBrowse, default: false },
         );
         form.add(Rect::new(pad, 180, inner, 16), Widget::Label { text: "FILE NAMES".into(), dim: true });
-        let numbered = model.settings().copy_numbered;
+        let mode = model.settings().copy_naming.clamp(0, 2) as usize;
         let naming = form.add(
             Rect::new(pad, 202, inner, 44),
             Widget::Tabs {
-                labels: vec!["Keep filenames".into(), "Playlist order".into()],
-                selected: numbered as usize,
+                labels: vec!["Keep filenames".into(), "Playlist order".into(), "Random order".into()],
+                selected: mode,
                 action: Act::CopyNaming,
             },
         );
@@ -291,8 +302,9 @@ impl CopyPanel {
             cancel,
             files: vec![],
             seen_list: None,
+            random: vec![],
             examples: Default::default(),
-            numbered,
+            naming_mode: mode,
             seen_dir: dir,
             shown: View::default(),
         };
@@ -308,14 +320,20 @@ impl CopyPanel {
     pub fn handle(&mut self, ev: Event<Act>, model: &mut Model) -> bool {
         match ev {
             Event::Picked(Act::CopyNaming, n) => {
-                self.numbered = n == 1;
-                model.settings_mut().copy_numbered = self.numbered;
+                self.naming_mode = n.min(2);
+                model.settings_mut().copy_naming = self.naming_mode as i32;
+                // Picking Random order again deals a new order.
+                if self.naming_mode == 2 {
+                    self.random = shuffled(&self.files);
+                    self.read_examples();
+                }
             }
             Event::Clicked(Act::CopyBrowse) => model.request_dialog(DialogKind::CopyTarget),
             Event::Clicked(Act::CopyStart) => {
                 if self.has_folder() && !model.copy.is_running() {
                     let dir = self.form.text(self.path).to_string();
-                    model.start_copy(&dir, self.numbered);
+                    let files = if self.naming_mode == 2 { self.random.clone() } else { self.files.clone() };
+                    model.start_copy(&dir, self.naming_mode, files);
                 }
             }
             // Cancel stops a copy under way; with none, it closes the window.
@@ -346,11 +364,16 @@ impl CopyPanel {
     /// Reads the playlist's files again, and what the first of them are called under each rule.
     fn read_files(&mut self, model: &Model) {
         self.files = model.playlist_files();
+        self.random = shuffled(&self.files);
         self.seen_list = Some(model.pl_dirty);
-        for (numbered, out) in self.examples.iter_mut().enumerate() {
-            let after = names(&self.files, numbered == 1);
-            *out = self
-                .files
+        self.read_examples();
+    }
+
+    fn read_examples(&mut self) {
+        for (mode, out) in self.examples.iter_mut().enumerate() {
+            let files = if mode == 2 { &self.random } else { &self.files };
+            let after = names(files, mode > 0);
+            *out = files
                 .iter()
                 .zip(after)
                 .take(2)
@@ -374,7 +397,7 @@ impl CopyPanel {
             start_label: if n == 1 { "Copy 1 file".into() } else { format!("Copy {n} files") },
             can_start: self.has_folder() && !running,
             cancel_label: if matches!(model.copy, CopyState::Finished(_)) { "Close" } else { "Cancel" },
-            preview: self.examples[self.numbered as usize].clone(),
+            preview: self.examples[self.naming_mode].clone(),
         };
         if now == self.shown {
             return false;
@@ -400,7 +423,7 @@ mod tests {
     fn pick(p: &mut Panel, m: &mut Model, n: i32) -> bool {
         let i = (0..).find(|&i| matches!(p.form().widget(i), Widget::Tabs { .. })).unwrap();
         let r = p.form().rect(i);
-        let ev = p.form_mut().mouse_down(r.x + r.w * (2 * n + 1) / 4, r.y + r.h / 2, false);
+        let ev = p.form_mut().mouse_down(r.x + r.w * (2 * n + 1) / 6, r.y + r.h / 2, false);
         p.handle(ev, m)
     }
 
@@ -439,6 +462,48 @@ mod tests {
         let many: Vec<PathBuf> = (0..1200).map(|i| PathBuf::from(format!("/m/{i}.mp3"))).collect();
         let n = names(&many, true);
         assert_eq!((n[0].as_str(), n[1199].as_str()), ("0001_0.mp3", "1200_1199.mp3"), "the numbers get wider with the list");
+    }
+
+    #[test]
+    fn a_shuffle_keeps_every_file_once_and_numbers_the_new_order() {
+        let files: Vec<PathBuf> = (0..40).map(|i| PathBuf::from(format!("/m/{i:02}.mp3"))).collect();
+        let mixed = shuffled(&files);
+        let mut sorted = mixed.clone();
+        sorted.sort();
+        assert_eq!(sorted, files, "the same files, each once");
+        assert_ne!(mixed, files, "in another order (a chance of 1 in 40! that it is not)");
+        let n = names(&mixed, true);
+        assert!(n[0].starts_with("001_") && n[39].starts_with("040_"));
+        assert_eq!(n[0], format!("001_{}", mixed[0].file_name().unwrap().to_string_lossy()), "the first of the new order gets 001_");
+    }
+
+    #[test]
+    fn random_order_is_the_third_choice_and_copies_in_the_shuffled_order() {
+        let (mut m, dir) = model_with_files("random", 12);
+        let out = dir.join("out");
+        let mut p = Panel::open(PanelKind::CopyToDevice, &m);
+        let Panel::Copy(c) = &mut p else { panic!() };
+        c.form.set_text(c.path, &out.to_string_lossy());
+        let Widget::Tabs { labels, .. } = c.form.widget(c.naming) else { panic!() };
+        assert_eq!(labels, &["Keep filenames", "Playlist order", "Random order"]);
+        pick(&mut p, &mut m, 2);
+        let Panel::Copy(c) = &p else { unreachable!() };
+        assert_eq!(c.naming_mode, 2);
+        assert_eq!(m.settings().copy_naming, 2, "remembered");
+        let first = c.random[0].file_name().unwrap().to_string_lossy().into_owned();
+        assert_eq!(c.shown.preview[0], (first.clone(), format!("001_{first}")), "the preview shows the order that will be used");
+        let order = c.random.clone();
+        assert!(act(&mut p, &mut m, Act::CopyStart));
+        for _ in 0..300 {
+            if std::fs::read_dir(&out).map(|d| d.count()).unwrap_or(0) == 12 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        let want = names(&order, true);
+        for (src, name) in order.iter().zip(&want) {
+            assert_eq!(std::fs::read(out.join(name)).unwrap(), std::fs::read(src).unwrap(), "{name}");
+        }
     }
 
     #[test]
@@ -511,7 +576,7 @@ mod tests {
         let mut p = Panel::open(PanelKind::CopyToDevice, &m);
         let Panel::Copy(c) = &mut p else { panic!("not the copy window") };
         assert!(c.form.is_disabled(c.start), "no folder: grey");
-        assert!(!c.numbered, "filenames are kept to begin with");
+        assert_eq!(c.naming_mode, 0, "filenames are kept to begin with");
         assert_eq!(c.shown.preview[0], ("song0.mp3".to_string(), "song0.mp3".to_string()));
         assert_eq!(c.shown.heading, "3 songs to copy");
         assert_eq!(c.shown.start_label, "Copy 3 files");
@@ -523,13 +588,13 @@ mod tests {
         assert!(!c.form.is_disabled(c.start), "a folder is named: it can start");
         pick(&mut p, &mut m, 1);
         let Panel::Copy(c) = &p else { unreachable!() };
-        assert!(c.numbered && matches!(c.form.widget(c.naming), Widget::Tabs { selected: 1, .. }));
+        assert!(c.naming_mode == 1 && matches!(c.form.widget(c.naming), Widget::Tabs { selected: 1, .. }));
         assert_eq!(c.shown.preview[1], ("song1.mp3".to_string(), "002_song1.mp3".to_string()), "the preview shows the rule");
         pick(&mut p, &mut m, 0);
         let Panel::Copy(c) = &p else { unreachable!() };
-        assert!(!c.numbered && c.shown.preview[1].1 == "song1.mp3");
+        assert!(c.naming_mode == 0 && c.shown.preview[1].1 == "song1.mp3");
         pick(&mut p, &mut m, 1);
-        assert!(m.settings().copy_numbered, "remembered");
+        assert_eq!(m.settings().copy_naming, 1, "remembered");
     }
 
     #[test]

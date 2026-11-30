@@ -263,9 +263,10 @@ settings! {
     history_limit: i32 = 800,
     /// Where the Load and Save playlist dialogs start (Preferences > Media Library); empty: where the last file was.
     playlist_dir: String = String::new(),
-    /// Copy playlist to device: the folder last used, and whether the files get their playlist number in front.
+    /// Copy playlist to device: the folder last used, and how the files are named: 0 keep the names, 1 playlist
+    /// order (`001_` in front), 2 random order (shuffled, then `001_` in front).
     copy_dir: String = String::new(),
-    copy_numbered: bool = false,
+    copy_naming: i32 = 0,
     shownumsinpl: bool = true,
     zeropadplnum: bool = false,
     titlefmt: String = DEFAULT_TITLE_FORMAT.to_string(),
@@ -314,6 +315,7 @@ impl Settings {
     /// Brings every value into its allowed range.
     pub fn sanitize(&mut self) {
         self.volume = self.volume.clamp(0, 255);
+        self.copy_naming = self.copy_naming.clamp(0, 2);
         self.balance = self.balance.clamp(-127, 127);
         self.preamp = self.preamp.clamp(0, 63);
         self.shell_w = self.shell_w.clamp(760, 16_000);

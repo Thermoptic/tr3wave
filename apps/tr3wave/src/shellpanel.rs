@@ -230,7 +230,7 @@ mod tests {
                 model.playlist.push(tr3wave_core::playlist::Entry::new(format!("{}/{f}", env!("CARGO_MANIFEST_DIR"))));
             }
             model.settings_mut().copy_dir = r"E:\Music\Phone".into();
-            model.settings_mut().copy_numbered = true;
+            model.settings_mut().copy_naming = 1;
             let panel = Panel::open(PanelKind::CopyToDevice, &model);
             let mut font = Font::load("Segoe UI");
             let mut frame = Bitmap::new(panel.form().w, panel.form().h, 0);

@@ -6,6 +6,10 @@ All notable changes to tr3wave are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Random order** in Copy playlist to device, as a third choice beside *Keep filenames* and *Playlist order*: the files are shuffled first and then numbered `001_`, `002_` … in the new order, for a player (a shuffle iPod, say) whose order should not follow the playlist. The preview shows the order that will be used; picking Random order again deals a new one. The setting `copy_numbered` is now `copy_naming` (0 keep, 1 playlist order, 2 random order).
+
 ### Removed
 
 - **Media Library type** is gone from Preferences. The window always shows the folder tree, so the choice between it and a tag library did nothing.
