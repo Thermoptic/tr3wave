@@ -31,6 +31,15 @@ pub struct PanelHost {
     /// The mouse, in the form's dialog pixels.
     cursor: (i32, i32),
     last_click: Option<(Instant, (i32, i32))>,
+    /// When the window was made.
+    opened: Instant,
+}
+
+/// A letter typed this soon after a window opens is the key that opened it, not the user typing.
+const LEAK_WINDOW: Duration = Duration::from_millis(300);
+
+fn is_leak(key: &FormKey, age: Duration) -> bool {
+    matches!(key, FormKey::Char(_)) && age < LEAK_WINDOW
 }
 
 /// What a window event did to the dialog.
@@ -83,7 +92,16 @@ impl PanelHost {
             .with_resizable(false);
         let window = Arc::new(event_loop.create_window(attributes).ok()?);
         let surface = Surface::soft(&window).ok()?;
-        let mut host = PanelHost { window, surface, panel, frame: Bitmap::new(w, h, 0), pct, cursor: (0, 0), last_click: None };
+        let mut host = PanelHost {
+            window,
+            surface,
+            panel,
+            frame: Bitmap::new(w, h, 0),
+            pct,
+            cursor: (0, 0),
+            last_click: None,
+            opened: Instant::now(),
+        };
         host.render(font);
         Some(host)
     }
@@ -168,6 +186,8 @@ impl PanelHost {
             ),
             WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
                 match form_key(&event.logical_key, event.text.as_deref(), mods.control_key() || mods.alt_key()) {
+                    // The letter of the shortcut that opened the window arrives here too: left out.
+                    Some(k) if is_leak(&k, self.opened.elapsed()) => return Outcome::Open,
                     Some(k) => form.key(k),
                     None => return Outcome::Open,
                 }
@@ -224,6 +244,18 @@ mod tests {
                 crate::gfx::tests::check(&format!("dialog-preferences-{name}.png"), &drawn(PanelKind::Preferences, Some(n)));
             }
             crate::gfx::tests::check("dialog-copy-device.png", &drawn(PanelKind::CopyToDevice, None));
+            // The search dialogs, with a few tracks and one typed letter.
+            let mut model = Model::for_tests();
+            for f in ["Norrsken", "Tidvatten", "Havsbris", "Dimman lattar", "Sommarnatt"] {
+                model.playlist.push(tr3wave_core::playlist::Entry::new(format!("C:/Music/{f}.mp3")));
+            }
+            let mut panel = Panel::open(PanelKind::JumpToFile, &model);
+            let ev = panel.form_mut().key(FormKey::Char('s'));
+            panel.handle(ev, &mut model);
+            let mut font = Font::load("Segoe UI");
+            let mut frame = Bitmap::new(panel.form().w, panel.form().h, 0);
+            panel.form().draw(&mut Pen::new(&mut frame, &mut font, 100));
+            crate::gfx::tests::check("dialog-jump.png", &frame);
             // With a folder and two files, named in the order of the playlist.
             let mut model = Model::for_tests();
             for f in ["Cargo.toml", "src/main.rs"] {
@@ -237,6 +269,14 @@ mod tests {
             panel.form().draw(&mut Pen::new(&mut frame, &mut font, 100));
             crate::gfx::tests::check("dialog-copy-device-filled.png", &frame);
         }
+    }
+
+    #[test]
+    fn the_letter_that_opened_a_window_is_left_out_but_later_typing_and_control_keys_are_not() {
+        let early = Duration::from_millis(20);
+        assert!(is_leak(&FormKey::Char('j'), early), "the J of the shortcut");
+        assert!(!is_leak(&FormKey::Char('j'), Duration::from_millis(900)), "typing a moment later");
+        assert!(!is_leak(&FormKey::Backspace, early) && !is_leak(&FormKey::Escape, early), "keys that are not letters");
     }
 
     #[test]

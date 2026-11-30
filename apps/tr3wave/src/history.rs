@@ -1,8 +1,10 @@
 //! The History window (Ctrl+H): what was played, newest first.
 
 use crate::model::Model;
-use crate::panels::{button, search, Act};
-use crate::widgets::{Event, Form, Rect, Widget, BUTTON, ROW_H};
+use crate::panels::{search, search_form, Act};
+#[cfg(test)]
+use crate::widgets::Widget;
+use crate::widgets::{Event, Form};
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use tr3wave_core::history::Played;
@@ -20,14 +22,7 @@ pub struct HistoryPanel {
 
 impl HistoryPanel {
     pub fn new(model: &Model) -> HistoryPanel {
-        let (w, list_h) = (520, 4 + 18 * ROW_H);
-        let mut form = Form::new(w, 10 + 24 + 8 + list_h + 10 + BUTTON.1 + 10);
-        form.add(Rect::new(10, 10, 70, 24), Widget::Label { text: "Search for:".into(), dim: false });
-        let search = form.add(Rect::new(80, 10, w - 90, 24), Widget::Input { text: String::new(), cursor: 0 });
-        let list = form.add(Rect::new(10, 42, w - 20, list_h), Widget::List { rows: vec![], selected: None, scroll: 0 });
-        let by = 42 + list_h + 10;
-        button(&mut form, w - 2 * BUTTON.0 - 16, by, "Play", Act::Ok, true);
-        button(&mut form, w - BUTTON.0 - 10, by, "Close", Act::Close, false);
+        let (form, search, list) = search_form("History", "What you played lately, newest first. Enter plays it again.", 600, 13, "Play");
         let mut p = HistoryPanel { form, search, list, shown: vec![], newest: None };
         p.refilter(model);
         p

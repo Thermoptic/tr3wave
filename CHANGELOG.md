@@ -8,6 +8,7 @@ All notable changes to tr3wave are documented here. The format follows
 
 ### Changed
 
+- **Jump to file, the same search in the library, and History have the look of Preferences**: a title and a line under it, margins of 28, a taller search field, a rounded list and wide buttons, instead of the cramped label that was cut to "Search fo…".
 - **Selected rows are a soft tint with no edge** in FOLDERWIN and PLAYLISTWIN: the thin accent outline round the row the keyboard is on is gone. The rows keep their round corners.
 - **PLAYERWIN fine-tuning**: the name of the track sits one pixel lower and the folder line below it four pixels lower, the volume slider is longer (117 pixels) and further from the right edge (23 pixels), and the triangle in the play button is one pixel further right.
 
@@ -21,6 +22,7 @@ All notable changes to tr3wave are documented here. The format follows
 
 ### Fixed
 
+- **The J that opens Jump to file no longer lands in the search field**: a letter arriving in the first moments after a dialog opens is the key that opened it and is left out, so the field starts empty.
 - **Copy playlist to clipboard** is back: in the right-click menu of an empty place in PLAYLISTWIN (and of a track), and in the Tools menu. It puts every file of the playlist on the clipboard as files, to paste into a folder of the file manager; web addresses have no file and are left out.
 
 ### Fixed
