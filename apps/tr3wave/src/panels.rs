@@ -784,9 +784,12 @@ impl Preferences {
                 }
                 Section::Hotkeys => {
                     let list = Widget::List { rows: vec![], selected: None, scroll: 0 };
-                    hotkey_list = form.add_on(page, Rect::new(x0, y, cw, 4 + 11 * ROW_H), list);
+                    // The last page: the list takes all the height the tallest page has left, down to the
+                    // buttons under it (12 + 28 + 10 + 28), and never fewer than eleven rows.
+                    let rows = ((bottom - y - 78 - 4) / ROW_H).max(11);
+                    hotkey_list = form.add_on(page, Rect::new(x0, y, cw, 4 + rows * ROW_H), list);
                     form.set_rows(hotkey_list, hotkey_rows(keymap), Some(0));
-                    let by = y + 4 + 11 * ROW_H + 12;
+                    let by = y + 4 + rows * ROW_H + 12;
                     for (n, (label, act)) in [
                         ("Change", Act::HotkeyChange),
                         ("Add", Act::HotkeyAdd),
