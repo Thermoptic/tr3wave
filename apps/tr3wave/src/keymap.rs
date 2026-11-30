@@ -221,6 +221,7 @@ pub const BINDINGS: &[Binding] = &[
     b("aot", "Window", "Always on top", Global, C::ToggleAlwaysOnTop, &["Ctrl+A", "Ctrl+Alt+A"]),
     b("win_main", "Window", "Main window", Global, C::ToggleMainWindow, &["Alt+W"]),
     b("fullscreen", "Window", "Fullscreen", Global, C::ToggleFullscreen, &["F11"]),
+    b("switch_column", "Window", "Switch between the files and the playlist", Global, C::SwitchColumn, &["Tab"]),
     b("minimize", "Window", "Minimize", Global, C::Minimize, &["Alt+M"]),
     b("pl_up", "Playlist", "Move selection up", Playlist, C::MoveSelectionUp, &["Alt+Up"]),
     b("pl_down", "Playlist", "Move selection down", Playlist, C::MoveSelectionDown, &["Alt+Down"]),
@@ -358,6 +359,17 @@ mod tests {
 
     fn chord(text: &str) -> Chord {
         Chord::parse(text).unwrap()
+    }
+
+    #[test]
+    fn tab_switches_between_the_files_and_the_playlist_and_can_be_changed() {
+        let mut keys = Keymap::default();
+        assert_eq!(keys.find(Scope::Global, K::Tab, false, false, false), Some(Command::SwitchColumn));
+        let i = BINDINGS.iter().position(|b| b.command == Command::SwitchColumn).unwrap();
+        assert_eq!(BINDINGS[i].label, "Switch between the files and the playlist");
+        keys.assign(i, chord("F6"), false);
+        assert_eq!(keys.find(Scope::Global, K::Tab, false, false, false), None);
+        assert_eq!(keys.find(Scope::Global, K::F6, false, false, false), Some(Command::SwitchColumn));
     }
 
     #[test]

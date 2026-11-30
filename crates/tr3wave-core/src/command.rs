@@ -119,6 +119,7 @@ commands! {
     PlCopyToDevice = 50057,
     ToggleFullscreen = 50054,
     ToggleDarkMode = 50055,
+    SwitchColumn = 50058,
     PlSaveQuick = 50047,
 }
 

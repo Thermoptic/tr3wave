@@ -70,6 +70,8 @@ pub enum UiReq {
     Panel(PanelKind),
     /// Open the search bar (J) at the foot of the column that has the keys.
     Find,
+    /// Tab: the keys go to the other of the middle column and the playlist.
+    SwitchColumn,
     /// Window visibility/size/scale changed; re-layout and redraw.
     Layout,
     Minimize,
@@ -1304,6 +1306,7 @@ impl Model {
             C::PlaylistSave => self.request_dialog(DialogKind::SavePlaylist),
             C::JumpToTime => self.request_dialog(DialogKind::JumpToTime),
             C::JumpToFile | C::LibraryJump => self.ui.push(UiReq::Find),
+            C::SwitchColumn => self.ui.push(UiReq::SwitchColumn),
             C::LibraryFilter => self.library.tree.filtering = true,
             C::LibraryReveal => {
                 if let Some(path) = self.library.picked().first() {

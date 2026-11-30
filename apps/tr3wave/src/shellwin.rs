@@ -196,7 +196,6 @@ fn form_key(key: &Key) -> Option<FormKey> {
             NamedKey::Enter => FormKey::Enter,
             NamedKey::Backspace => FormKey::Backspace,
             NamedKey::Delete => FormKey::Delete,
-            NamedKey::Tab => FormKey::Tab,
             NamedKey::ArrowUp => FormKey::Up,
             NamedKey::ArrowDown => FormKey::Down,
             NamedKey::PageUp => FormKey::PageUp,
@@ -244,6 +243,17 @@ impl ShellWindow {
         } else {
             Col::Contents
         }
+    }
+
+    /// Tab: the keys go to the playlist from the folder columns, and to the middle column from the playlist.
+    fn switch_column(&mut self) {
+        if self.focus == Focus::Playlist {
+            self.focus = Focus::Library;
+            self.model.library.tree.focus_left(false);
+        } else {
+            self.focus = Focus::Playlist;
+        }
+        self.redraw();
     }
 
     /// Opens the search bar at the foot of the column that has the keys.
@@ -931,6 +941,7 @@ impl ShellWindow {
                 }
                 UiReq::Panel(kind) => self.open_panel(event_loop, kind),
                 UiReq::Find => self.open_find(),
+                UiReq::SwitchColumn => self.switch_column(),
                 UiReq::Minimize => {
                     if let Some(window) = &self.window {
                         window.set_minimized(true);

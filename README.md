@@ -109,6 +109,7 @@ F11 (Esc leaves it).
 | Z, X, C, V, B | Previous, play, pause, stop, next |
 | Left, Right | Seek 5 seconds |
 | R, S | Repeat, shuffle |
+| Tab | Switch between the files and the playlist |
 | J | Search the column you are in |
 | Ctrl+F | Filter the folder on screen |
 | F11 | Full screen |
