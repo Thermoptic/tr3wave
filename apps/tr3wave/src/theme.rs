@@ -49,7 +49,7 @@ const fn pal(name: &'static str, c: [u32; 14]) -> Palette {
 
 /// The themes to choose from under Preferences > Interface. The first is the default.
 #[rustfmt::skip]
-pub const THEMES: [Palette; 16] = [
+pub const THEMES: [Palette; 17] = [
     //                window    panel     border    text      dim       accent    accent_dk soft      picked    on_dark   button    hover     scroll    track
     pal("Ember",    [0xf6f0ec, 0xfffdfc, 0xe8e0db, 0x2a2522, 0x8d847e, 0xe8532b, 0xc9421e, 0xfde8e1, 0x211d1b, 0xffffff, 0xf1e9e4, 0xf5eeea, 0xdcd3cd, 0xe8e0db]),
     pal("Ocean",    [0xeef3f8, 0xfcfdff, 0xdde6ef, 0x1f2933, 0x7a8794, 0x1f7ae0, 0x1862b8, 0xdfeeff, 0x17212b, 0xffffff, 0xe6eef6, 0xeef4fa, 0xcdd9e5, 0xdde6ef]),
@@ -67,6 +67,8 @@ pub const THEMES: [Palette; 16] = [
     pal("Graphite", [0xe6e7e8, 0xf6f7f8, 0xd3d5d7, 0x1f2124, 0x6b6f74, 0x3c4045, 0x2a2d31, 0xdcdedf, 0x2c2f33, 0xffffff, 0xdcdee0, 0xe9eaeb, 0xc2c5c8, 0xd3d5d7]),
     pal("Grey",     [0xdcdcdc, 0xececec, 0xc4c4c4, 0x222222, 0x666666, 0x555555, 0x3a3a3a, 0xcfcfcf, 0x333333, 0xffffff, 0xcdcdcd, 0xe2e2e2, 0xb4b4b4, 0xc4c4c4]),
     pal("Nord",     [0x2e3440, 0x3b4252, 0x4c566a, 0xeceff4, 0x9aa5b8, 0x5e81ac, 0x4c6b92, 0x4a5a74, 0x262b36, 0xffffff, 0x434c5e, 0x404859, 0x5b667b, 0x4c566a]),
+    // The logo's record: a warm ground, the accent between its coral (#ff5a5f) and its pink (#f50057).
+    pal("tr3wave",  [0xf8eff0, 0xfffcfc, 0xf0dfe2, 0x2e2023, 0x94797f, 0xf74866, 0xd92f52, 0xffe1e6, 0x2a1a1e, 0xffffff, 0xf4e6e8, 0xf9eeef, 0xe4cfd3, 0xf0dfe2]),
 ];
 
 impl Palette {
@@ -203,13 +205,13 @@ mod tests {
     }
 
     #[test]
-    fn there_are_sixteen_themes_with_names_of_their_own() {
+    fn there_are_seventeen_themes_with_names_of_their_own() {
         let names = names();
-        assert_eq!(names.len(), 16);
+        assert_eq!(names.len(), 17);
         let mut sorted = names.clone();
         sorted.sort();
         sorted.dedup();
-        assert_eq!(sorted.len(), 16, "no name twice");
+        assert_eq!(sorted.len(), 17, "no name twice");
         assert_eq!(names[0], "Ember", "the first is the default");
         assert!(
             ["Clean", "Graphite", "Grey"].iter().all(|n| names.contains(n) && !is_dark(n)),

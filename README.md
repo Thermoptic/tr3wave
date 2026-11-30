@@ -89,8 +89,8 @@ F11 (Esc leaves it).
 
 ## Look and settings
 
-- **16 themes**, twelve light and four dark: Ember, Ocean, Forest, Violet, Rose, Amber,
-  Midnight, Charcoal, Terminal, Peach, Tangerine, Bondi Blue, Clean, Graphite, Grey and Nord.
+- **17 themes**, thirteen light and four dark: Ember, Ocean, Forest, Violet, Rose, Amber,
+  Midnight, Charcoal, Terminal, Peach, Tangerine, Bondi Blue, Clean, Graphite, Grey, Nord and tr3wave (the coral-to-pink of the logo).
   They change the window and its dialogs at once.
 - **Fonts**: pick the typeface of the whole window from the ones the system has. JetBrains
   Mono comes with the program, and the text size of the menus, the columns and the player bar

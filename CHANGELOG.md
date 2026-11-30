@@ -6,6 +6,11 @@ All notable changes to tr3wave are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A theme called **tr3wave**: a warm light ground with the accent taken from the logo, between
+  its coral and its pink.
+
 ### Changed
 
 - The headings of the dialogs are no longer drawn in a fake bold: regular weight, led by a
