@@ -1,37 +1,128 @@
 <h1 align="center">tr3wave</h1>
 
-A desktop music player for Windows, written in Rust. One window holds everything:
-the folders you have added, the files in the folder you pick, the playlist and the
-player controls, with its own look and no title bar of the system: the windows are
-drawn by the program itself, with round corners.
+<p align="center">
+A music player for Windows, written in Rust.<br>
+One window with your folders, the files in them and the playlist, and a player bar at the foot.
+</p>
 
-## How it works
+<p align="center">
+  <img src="apps/tr3wave/tests/golden-shell/shell-tree-picked.png" alt="The tr3wave window: folders on the left, the files of the picked folder in the middle, the playlist on the right, the player bar below" width="760">
+</p>
 
-- **Left column, Folders.** The folders you added with **+**. Folders can be put in
-  groups (Tools > Folders and groups).
-- **Middle column.** The folders and music files inside the picked folder, read
-  from the disk as they are (no tags are read), sorted by name or date. Double-click a
-  folder to go in, `..` to go up.
-- **Right column, Playlist.** What plays. Double-click a track to play it, drag tracks
-  from the middle column into it, Delete removes, right-click for more.
-- **Player bar.** A heart to bookmark the track, shuffle, previous, play/pause, next,
-  repeat, a seek bar and the volume. The mouse wheel over the bar sets the volume; over
-  the lists it scrolls them.
-- **Menus** (File, Edit, View, Playback, Tools, Help), the toolbar (equalizer preset,
-  light and dark theme, full screen), and right-click menus in the lists. The borders
-  between the columns can be dragged. Preferences has 16 themes.
+tr3wave has its own look and no title bar of the system: the window and its dialogs are drawn
+by the program itself, with round corners. Folders are read from the disk as they are (no tags
+are read and no library has to be scanned), so a folder you add is there at once.
 
-Keyboard: Enter plays what is picked, Shift+Enter adds it to the playlist, Z/X/C/V/B
-are previous, play, pause, stop, next, Left/Right seek 5 seconds, R repeat, S shuffle.
+## The window
+
+| Part | What it does |
+| --- | --- |
+| **Folders** (left) | The folders you added with **+**, in groups if you like, each able to open out to the folders inside it. |
+| **Files** (middle) | The folders and music files inside the picked folder, by name or by date. |
+| **Playlist** (right) | What plays: Name, Time and Modified, ordered by a click on a heading. |
+| **Player bar** (foot) | Heart, shuffle, previous, play/pause, next, repeat, a seek bar and the volume. |
+| **Menus and toolbar** (top) | File, Edit, View, Playback, Tools, Help; back, forward and up; the equalizer; light and dark; full screen. |
+
+The borders between the columns can be dragged, and a double click puts them back.
+
+## Folders
+
+- **Add a folder** with **+**, or **drag a folder in** from the file manager and drop it on the
+  left column: it is kept for good. A right click removes it.
+- **Groups** (Tools > Folders and groups) keep related folders together; the window of the
+  same name has the same look as Preferences.
+- **Open out** a folder in the left column with its arrow, level after level. What is open is
+  kept between runs.
+- **Bookmarks, History and My Playlists** can be shown as folders of their own (switched on in
+  Folders & Groups). The heart in the player bar adds the playing track to the Bookmarks.
+- **Filter** the folder on screen with Ctrl+F: only the files and folders with your words stay.
+- **Back, forward and up** are buttons in the toolbar, beside the path of the folder, and
+  Alt+Left, Alt+Right and Alt+Up (or a mouse's side buttons) do the same.
+- **Show in the file manager** and **Copy as files** are in the right-click menu of a file
+  or folder.
+
+## Playing and the playlist
+
+- **Double-click** a track to play it, **Enter** plays what is picked and **Shift+Enter** adds
+  it to the playlist.
+- **Drag in from anywhere**: files and folders dropped from another window go to the playlist,
+  at the row under the pointer. A folder becomes all the tracks in it, because the playlist
+  holds tracks only.
+- **Drag to reorder.** Press a track and drag it (or several picked ones, together) to
+  another place; a line shows where it will land and the list scrolls at its edges. Pick
+  several with Shift or Ctrl and a click, as in the file manager, or by dragging over the rows.
+- **Order the list** by a click on Name, Time or Modified; a second click turns the order round.
+- **Save** the playlist, or **Save Quick Playlist** in one click to your Default Playlist
+  Location as `Playlist_<tracks>tracks_<date>.m3u`. **Copy playlist to clipboard** puts
+  every file on the clipboard to paste into a folder.
+
+## Jump: search a column
+
+Press **J** and a search bar appears at the foot of the column you are in (folders, files or
+playlist). Type, and the column shows only the rows that have every word you typed. The arrow
+keys move the pick; **Enter** or the **Jump** button goes to it and plays it, the bar goes away
+and the whole list comes back with the track marked. **Esc** closes the bar and leaves things
+as they were.
+
+## Copy playlist to device
+
+*Tools > Copy playlist to device…* copies every file of the playlist to a folder, for a phone,
+a memory stick or an MP3 player. Pick the folder with **Browse** (or type its path), then how
+the files are named:
+
+- **Keep filenames**: copied as they are; a second file of the same name gets ` (2)`.
+- **Playlist order**: `001_`, `002_` … in front of the names, so a player that sorts by name
+  plays them in the order of the playlist.
+- **Random order**: the files are shuffled first and then numbered, for a player that should
+  not play them in a row (a shuffle iPod, say).
+
+The copying runs in the background with a count in the window and can be stopped. A file that
+cannot be copied is counted and the rest go on, and a file is never copied onto itself.
+
+## The player bar
+
+A heart bookmarks the playing track. The **mouse wheel goes by where the pointer is**: over the
+bar it sets the volume, over a column it scrolls that column. The **equalizer** is in the
+toolbar, with a switch, automatic loading of presets, and a list of every preset. The
+**moon/sun** button picks a dark or a light theme, and the **full screen** button is the same as
+F11 (Esc leaves it).
+
+## Look and settings
+
+- **16 themes**, twelve light and four dark: Ember, Ocean, Forest, Violet, Rose, Amber,
+  Midnight, Charcoal, Terminal, Peach, Tangerine, Bondi Blue, Clean, Graphite, Grey and Nord.
+  They change the window and its dialogs at once.
+- **Fonts**: pick the typeface of the whole window from the ones the system has. JetBrains
+  Mono comes with the program, and the text size of the menus, the columns and the player bar
+  is set separately.
+- **Preferences** has sections in groups (Look, Sound, System): every setting is a row with
+  its name, a line saying what it does and its control, with switches, sliders and a gallery of
+  themes.
+- **Dialogs** (Preferences, Folders & Groups, Copy playlist to device, File info, History) are
+  separate windows with round corners; a press on bare background moves them.
+
+## Keyboard
+
+| Key | Does |
+| --- | --- |
+| Enter / Shift+Enter | Play what is picked / add it to the playlist |
+| Z, X, C, V, B | Previous, play, pause, stop, next |
+| Left, Right | Seek 5 seconds |
+| R, S | Repeat, shuffle |
+| J | Search the column you are in |
+| Ctrl+F | Filter the folder on screen |
+| F11 | Full screen |
+| Alt+Left, Alt+Right, Alt+Up | Back, forward, up in the folders |
+
 All shortcuts can be changed under Tools > Preferences > Hotkeys.
 
 ## Formats
 
-MP3, FLAC, Ogg Vorbis, WAV, AAC/M4A and more through Symphonia; Opus, tracker modules
-and MIDI when the `libopus`, `libopenmpt` libraries and a SoundFont are there. ReplayGain,
-an equalizer with presets, crossfade, playlists (`.m3u`, `.m3u8`, `.pls`) and CUE sheets.
+MP3, FLAC, Ogg Vorbis, WAV, AAC/M4A and more through Symphonia; Opus, tracker modules and MIDI
+when the `libopus`, `libopenmpt` libraries and a SoundFont are there. ReplayGain, an equalizer
+with presets, crossfade, playlists (`.m3u`, `.m3u8`, `.pls`) and CUE sheets.
 
-## Settings
+## Settings files
 
 Kept in `%APPDATA%\tr3wave` (`tr3wave.ini`, the playlist `tr3wave.m3u8`). Start with
 `/INIDIR=<folder>` to use another folder, for a test copy that leaves yours alone.
