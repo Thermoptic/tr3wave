@@ -913,11 +913,13 @@ impl<A: Copy + PartialEq> Form<A> {
                     pen.text(r.x, r.y + (r.h - FONT_PX as i32) / 2 - 1, &t, if *dim { DIM() } else { TEXT() }, r.x, r.w);
                 }
                 Widget::Heading { text } => {
-                    // No bold face: the same line twice, a pixel apart.
-                    let t = pen.fit(text, r.w - 1);
+                    // Regular weight, led by a dot in the accent colour.
+                    const DOT: i32 = 9;
+                    let gap = DOT + 9;
+                    let t = pen.fit(text, r.w - gap);
                     let y = r.y + (r.h - FONT_PX as i32) / 2 - 1;
-                    pen.text(r.x, y, &t, TEXT(), r.x, r.w);
-                    pen.text(r.x + 1, y, &t, TEXT(), r.x, r.w);
+                    pen.round(r.x, r.y + (r.h - DOT) / 2, DOT, DOT, DOT / 2, ACCENT());
+                    pen.text(r.x + gap, y, &t, TEXT(), r.x + gap, r.w - gap);
                 }
                 Widget::Preview { lines } => draw_preview(pen, *r, lines),
                 Widget::Card { rows } => draw_card(pen, *r, *rows),
