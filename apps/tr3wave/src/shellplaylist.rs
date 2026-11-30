@@ -56,8 +56,8 @@ pub struct PlColumns {
 impl PlColumns {
     pub fn new(rows: Rect, size: i32) -> PlColumns {
         let end = rows.x + rows.w;
-        // A date is sixteen characters, the time five or seven: room for them in a typeface of one width, and more.
-        let date_w = if rows.w >= size * 26 { size * 12 } else { 0 };
+        // A date is ten characters, the time five or seven: room for them in a typeface of one width, and more.
+        let date_w = if rows.w >= size * 22 { size * 8 } else { 0 };
         let (time_w, name_x) = (size * 5, rows.x + 40);
         let time_x = end - date_w - 8 - time_w;
         PlColumns {
