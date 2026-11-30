@@ -7,6 +7,7 @@ use crate::dialogs::{self, DialogResult};
 use crate::font::Font;
 use crate::gfx::Icons;
 use crate::keymap::Scope;
+use crate::library::DropZone;
 use crate::model::{AddMode, AppEvent, Model, UiReq};
 use crate::panels::PanelKind;
 use crate::pen::dialog;
@@ -108,6 +109,7 @@ pub fn run(opts: &Options) -> Result<(), String> {
         media,
         hotkeys,
         pl_seen: 0,
+        dropped: Vec::new(),
     };
     let result = event_loop.run_app(&mut app).map_err(|e| e.to_string());
     let _ = std::fs::remove_file(&socket);
@@ -165,6 +167,8 @@ struct ShellWindow {
     hotkeys: hotkeys::Hotkeys,
     /// The model's `pl_dirty` when the dialogs were last told of the playlist.
     pl_seen: u64,
+    /// Files dropped on the window from another program, taken in when the batch of events is over.
+    dropped: Vec<std::path::PathBuf>,
 }
 
 /// Where the window has not been kept yet.
@@ -223,6 +227,40 @@ impl ShellWindow {
 
     fn over_playlist(&self) -> bool {
         self.layout().playlist.contains(self.cursor.0, self.cursor.1)
+    }
+
+    /// Where the pointer is in the window, in dialog pixels, now. A drag from another program sends no mouse
+    /// events, so the place of the last one is not it.
+    #[cfg(windows)]
+    fn pointer_now(&self) -> (i32, i32) {
+        use windows_sys::Win32::Foundation::POINT;
+        use windows_sys::Win32::UI::WindowsAndMessaging::GetCursorPos;
+        let mut at = POINT { x: 0, y: 0 };
+        // SAFETY: `at` is a point to write to.
+        let got = unsafe { GetCursorPos(&mut at) } != 0;
+        match (got, self.window.as_ref().and_then(|w| w.inner_position().ok())) {
+            (true, Some(origin)) => (dialog(self.pct, at.x - origin.x), dialog(self.pct, at.y - origin.y)),
+            _ => self.cursor,
+        }
+    }
+
+    #[cfg(not(windows))]
+    fn pointer_now(&self) -> (i32, i32) {
+        self.cursor
+    }
+
+    /// Where a drop at the pointer lands: a folder on the left column becomes a folder of the library, anything
+    /// else goes to the playlist, at the row it is over when it is over the playlist.
+    fn drop_zone(&self) -> DropZone {
+        let (x, y) = self.pointer_now();
+        let l = self.layout();
+        if l.tree.contains(x, y) {
+            DropZone::Folders
+        } else if l.playlist.contains(x, y) {
+            DropZone::Playlist(Some(self.pl.drop_index(&self.playlist_layout(), self.model.playlist.len(), y)))
+        } else {
+            DropZone::Playlist(None)
+        }
     }
 
     /// Where playlist rows carried by the mouse would stand if let go now, when it is over the playlist.
@@ -846,6 +884,15 @@ impl ApplicationHandler<AppEvent> for ShellWindow {
         event_loop.set_control_flow(ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(every)));
     }
 
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        if !self.dropped.is_empty() {
+            let paths = std::mem::take(&mut self.dropped);
+            let zone = self.drop_zone();
+            self.model.drop_paths(paths, zone);
+            self.after_model(event_loop);
+        }
+    }
+
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.window.is_some() {
             return;
@@ -955,6 +1002,8 @@ impl ApplicationHandler<AppEvent> for ShellWindow {
                     self.redraw();
                 }
             }
+            // A file or folder dragged in from another program arrives one event for each, together.
+            WindowEvent::DroppedFile(path) => self.dropped.push(path),
             WindowEvent::RedrawRequested => self.paint(),
             WindowEvent::CursorMoved { position, .. } => {
                 self.cursor = (dialog(self.pct, position.x as i32), dialog(self.pct, position.y as i32));

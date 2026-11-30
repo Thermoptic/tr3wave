@@ -892,6 +892,22 @@ fn scan(
     report(LibEvent::Done(id));
 }
 
+/// Where files dropped on the window land.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DropZone {
+    /// The folder list (ROOTWIN).
+    Folders,
+    /// The playlist, at a row, or last.
+    Playlist(Option<usize>),
+}
+
+/// Whether a dropped file is one to play: a track, a playlist or a CUE sheet.
+fn droppable_file(p: &std::path::Path) -> bool {
+    let ext = p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let text = p.to_string_lossy();
+    tr3wave_core::audio_extensions().any(|e| e == ext) || tr3wave_core::plformats::is_playlist(&text) || tr3wave_core::cue::is_cue(&text)
+}
+
 impl Model {
     /// Looks through the library's folders again, in the background; a
     /// scan under way is given up for the new one.
@@ -1034,6 +1050,41 @@ impl Model {
         if self.library.scan.is_some() {
             self.library_rescan();
         }
+    }
+
+    /// Files and folders dropped on the window from another program. On the folder list a folder becomes one of
+    /// the folders for good (the other files go to the playlist); anywhere else everything goes to the playlist, a
+    /// folder as all the tracks in it, since the playlist holds tracks only: at the row it was dropped on, or last.
+    pub fn drop_paths(&mut self, paths: Vec<std::path::PathBuf>, zone: DropZone) {
+        if let Some((locations, mode)) = self.plan_drop(paths, zone) {
+            self.add(locations, mode);
+        }
+    }
+
+    /// Takes the folders of a drop into the library and says what is left for the playlist, and where.
+    fn plan_drop(&mut self, paths: Vec<std::path::PathBuf>, zone: DropZone) -> Option<(Vec<String>, AddMode)> {
+        let mut locations = Vec::new();
+        let mut added_folder = false;
+        for p in paths {
+            let text = p.to_string_lossy().into_owned();
+            if p.is_dir() && zone == DropZone::Folders {
+                self.library_add_folder(&text);
+                added_folder = true;
+            } else if p.is_dir() || droppable_file(&p) {
+                locations.push(text);
+            }
+        }
+        if locations.is_empty() {
+            if !added_folder {
+                self.flash("NOTHING TO ADD");
+            }
+            return None;
+        }
+        let mode = match zone {
+            DropZone::Playlist(Some(at)) => AddMode::Insert(at.min(self.playlist.len())),
+            _ => AddMode::Append,
+        };
+        Some((locations, mode))
     }
 
     /// Plays the picked tracks in place of the playlist, or adds them to it.
@@ -1364,5 +1415,47 @@ mod tests {
         let m = Model::for_tests();
         let keys = m.library_menu().into_iter().take(2).map(|i| (i.label, i.accel)).collect::<Vec<_>>();
         assert_eq!(keys, [("Play".to_string(), "Enter".to_string()), ("Add to the playlist".to_string(), "Shift+Enter".to_string())]);
+    }
+
+    #[test]
+    fn files_dropped_on_the_window_go_where_they_were_dropped_and_a_folder_in_the_playlist_is_its_tracks() {
+        use crate::foldertree::Item;
+        let dir = std::env::temp_dir().join(format!("tr3wave-drop-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let album = dir.join("album");
+        std::fs::create_dir_all(album.join("sub")).unwrap();
+        for f in ["album/a.mp3", "album/b.flac", "album/notes.txt", "album/sub/c.ogg", "loose.mp3", "readme.txt"] {
+            std::fs::write(dir.join(f), b"x").unwrap();
+        }
+        let (album_s, loose_s) = (album.to_string_lossy().into_owned(), dir.join("loose.mp3").to_string_lossy().into_owned());
+        let mut m = Model::for_tests();
+        m.set_library_type(true);
+
+        // On the folder list a folder is kept for good; a track goes to the playlist, a text file nowhere.
+        let (locations, mode) = m.plan_drop(vec![album.clone(), dir.join("loose.mp3"), dir.join("readme.txt")], DropZone::Folders).unwrap();
+        assert!(
+            m.library.tree.items.iter().any(|i| matches!(i, Item::Folder { path, .. } if *path == album_s)),
+            "the folder is one of the folders"
+        );
+        assert_eq!((locations, mode), (vec![loose_s], AddMode::Append));
+        // Only a folder, on the folder list: nothing is left for the playlist.
+        let other = dir.join("album2");
+        std::fs::create_dir_all(&other).unwrap();
+        assert!(m.plan_drop(vec![other], DropZone::Folders).is_none());
+
+        // On the playlist a folder is not added as a folder: its tracks are, at the row it was dropped on.
+        let (locations, mode) = m.plan_drop(vec![album.clone(), dir.join("readme.txt")], DropZone::Playlist(Some(7))).unwrap();
+        assert_eq!((locations.clone(), mode), (vec![album_s], AddMode::Insert(0)), "a row past the end is the end");
+        m.add_now(locations, mode);
+        let names: Vec<String> =
+            m.playlist.entries().iter().map(|e| e.location.rsplit(['/', '\\']).next().unwrap_or("").to_string()).collect();
+        for want in ["a.mp3", "b.flac"] {
+            assert!(names.iter().any(|n| n == want), "{want} in {names:?}");
+        }
+        assert!(!names.iter().any(|n| n.ends_with(".txt") || n == "album"), "only tracks: {names:?}");
+
+        // Nothing to take: nothing to add.
+        assert!(m.plan_drop(vec![dir.join("readme.txt")], DropZone::Playlist(None)).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

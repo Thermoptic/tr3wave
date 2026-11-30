@@ -14,6 +14,7 @@ All notable changes to tr3wave are documented here. The format follows
 
 ### Added
 
+- **Drag files and folders into the player from another window** (the Windows file manager, say). Dropped on ROOTWIN, a folder is added to the folders for good (remove it with a right click as before). Dropped on FOLDERWIN, PLAYLISTWIN or anywhere else, files and folders go to the playlist, a folder as all the tracks in it (the playlist never holds folders); over PLAYLISTWIN they go in at the row under the pointer, otherwise last. Files that are not tracks, playlists or CUE sheets are left out.
 - **Random order** in Copy playlist to device, as a third choice beside *Keep filenames* and *Playlist order*: the files are shuffled first and then numbered `001_`, `002_` … in the new order, for a player (a shuffle iPod, say) whose order should not follow the playlist. The preview shows the order that will be used; picking Random order again deals a new one. The setting `copy_numbered` is now `copy_naming` (0 keep, 1 playlist order, 2 random order).
 
 ### Removed
