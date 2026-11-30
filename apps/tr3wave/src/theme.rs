@@ -54,6 +54,11 @@ const fn pal(name: &'static str, c: [u32; 14]) -> Palette {
 #[rustfmt::skip]
 pub const THEMES: [Palette; 17] = [
     //                window    panel     border    text      dim       accent    accent_dk soft      picked    on_dark   button    hover     scroll    track
+    // The logo's record: a warm ground, the accent between its coral (#ff5a5f) and its pink (#f50057).
+    Palette {
+        gradient: Some((0xff8a50, 0xf50057)),
+        ..pal("tr3wave",  [0xf8eff0, 0xfffcfc, 0xf0dfe2, 0x2e2023, 0x94797f, 0xf74866, 0xd92f52, 0xffe1e6, 0x2a1a1e, 0xffffff, 0xf4e6e8, 0xf9eeef, 0xe4cfd3, 0xf0dfe2])
+    },
     pal("Ember",    [0xf6f0ec, 0xfffdfc, 0xe8e0db, 0x2a2522, 0x8d847e, 0xe8532b, 0xc9421e, 0xfde8e1, 0x211d1b, 0xffffff, 0xf1e9e4, 0xf5eeea, 0xdcd3cd, 0xe8e0db]),
     pal("Ocean",    [0xeef3f8, 0xfcfdff, 0xdde6ef, 0x1f2933, 0x7a8794, 0x1f7ae0, 0x1862b8, 0xdfeeff, 0x17212b, 0xffffff, 0xe6eef6, 0xeef4fa, 0xcdd9e5, 0xdde6ef]),
     pal("Forest",   [0xeef4ee, 0xfdfffc, 0xdde8dd, 0x1f2a22, 0x7b8a7f, 0x2e8b57, 0x236f45, 0xddf3e6, 0x17261c, 0xffffff, 0xe5eee6, 0xeef5ef, 0xcbd9cd, 0xdde8dd]),
@@ -70,11 +75,6 @@ pub const THEMES: [Palette; 17] = [
     pal("Graphite", [0xe6e7e8, 0xf6f7f8, 0xd3d5d7, 0x1f2124, 0x6b6f74, 0x3c4045, 0x2a2d31, 0xdcdedf, 0x2c2f33, 0xffffff, 0xdcdee0, 0xe9eaeb, 0xc2c5c8, 0xd3d5d7]),
     pal("Grey",     [0xdcdcdc, 0xececec, 0xc4c4c4, 0x222222, 0x666666, 0x555555, 0x3a3a3a, 0xcfcfcf, 0x333333, 0xffffff, 0xcdcdcd, 0xe2e2e2, 0xb4b4b4, 0xc4c4c4]),
     pal("Nord",     [0x2e3440, 0x3b4252, 0x4c566a, 0xeceff4, 0x9aa5b8, 0x5e81ac, 0x4c6b92, 0x4a5a74, 0x262b36, 0xffffff, 0x434c5e, 0x404859, 0x5b667b, 0x4c566a]),
-    // The logo's record: a warm ground, the accent between its coral (#ff5a5f) and its pink (#f50057).
-    Palette {
-        gradient: Some((0xff8a50, 0xf50057)),
-        ..pal("tr3wave",  [0xf8eff0, 0xfffcfc, 0xf0dfe2, 0x2e2023, 0x94797f, 0xf74866, 0xd92f52, 0xffe1e6, 0x2a1a1e, 0xffffff, 0xf4e6e8, 0xf9eeef, 0xe4cfd3, 0xf0dfe2])
-    },
 ];
 
 impl Palette {
@@ -100,7 +100,10 @@ pub fn is_dark(name: &str) -> bool {
 
 thread_local! {
     /// The theme in use. The window and its dialogs are drawn on one thread.
-    static CURRENT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    ///
+    /// The tests draw in Ember, a theme of single colours, so that their pictures and colour
+    /// checks do not depend on which theme is the default of the program.
+    static CURRENT: std::cell::Cell<usize> = const { std::cell::Cell::new(if cfg!(test) { 1 } else { 0 }) };
 }
 
 /// The names of the themes, in the order they are offered.
@@ -233,7 +236,7 @@ mod tests {
         sorted.sort();
         sorted.dedup();
         assert_eq!(sorted.len(), 17, "no name twice");
-        assert_eq!(names[0], "Ember", "the first is the default");
+        assert_eq!(names[0], "tr3wave", "the first is the default");
         assert!(
             ["Clean", "Graphite", "Grey"].iter().all(|n| names.contains(n) && !is_dark(n)),
             "three light themes in black, grey and white"
@@ -271,7 +274,7 @@ mod tests {
 
     #[test]
     fn a_theme_is_found_by_name_and_set_for_the_thread() {
-        assert_eq!(index_of("midnight"), 6);
+        assert_eq!(index_of("midnight"), 7);
         assert_eq!(index_of("no such theme"), 0, "an unknown name is the default");
         set("Terminal");
         assert_eq!(ACCENT(), 0x168a35);

@@ -184,7 +184,7 @@ settings! {
     /// The typeface of the whole window (a family name the system has).
     font_family: String = "Segoe UI".to_string(),
     /// The colours of the window and its dialogs: the name of one of the themes.
-    theme: String = "Ember".to_string(),
+    theme: String = "tr3wave".to_string(),
     /// The size of the text, in dialog pixels: the menu bar, the toolbar and
     /// the menus; the three columns; and the player bar.
     menu_font_px: i32 = 12,

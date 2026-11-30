@@ -6,6 +6,11 @@ All notable changes to tr3wave are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **tr3wave** is the first theme in the list and the default theme (a settings file that names
+  another theme keeps it).
+
 ### Added
 
 - A theme called **tr3wave**: a warm light ground whose accent is a gradient from orange to pink,
