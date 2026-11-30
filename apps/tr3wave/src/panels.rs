@@ -66,8 +66,6 @@ pub enum Act {
     ChangeCover,
     RemoveCover,
     Flag(Flag),
-    /// One of the two kinds of media library: true for the folder tree.
-    LibraryType(bool),
     /// A section of Preferences was picked.
     Section,
     /// A file type check box, read on OK.
@@ -746,8 +744,6 @@ pub struct Preferences {
     theme_sel: usize,
     fonts: Vec<(String, bool)>,
     status: usize,
-    /// The check boxes of the media library types: the tags, the folder tree.
-    library_type: [usize; 2],
     /// The folder the field of the default playlist location was last given, to see when a dialog changes it.
     playlist_dir_shown: String,
     /// Hotkeys: the list of shortcuts, one row to each in `keymap::BINDINGS`,
@@ -854,7 +850,6 @@ impl Preferences {
         let theme_sel = crate::theme::index_of(&s.theme);
         let theme_shown: Vec<usize> = (0..crate::theme::THEMES.len()).collect();
         let mut fonts: Vec<(String, bool)> = Vec::new();
-        let mut library_type = [0; 2];
         let (mut hotkey_list, mut hotkey_status) = (0, 0);
         for (page, section) in Section::ALL.into_iter().enumerate() {
             let title = if section == Section::Interface { "Theme" } else { section.label() };
@@ -892,15 +887,6 @@ impl Preferences {
                     y += 26;
                 }
                 Section::Library => {
-                    form.add_on(page, Rect::new(x0, y, cw, 20), Widget::Label { text: "MEDIA LIBRARY TYPE".into(), dim: true });
-                    y += 26;
-                    let top = y;
-                    y = card(&mut form, page, x0, y, cw, 2);
-                    for (n, (label, tree)) in [("Media Library id3", false), ("Media Library Foldertree", true)].into_iter().enumerate() {
-                        let r = Rect::new(x0 + 18, top + n as i32 * RH + (RH - 20) / 2, cw - 36, 20);
-                        let check = Widget::Check { label: label.into(), checked: s.ml_foldertree == tree, action: Act::LibraryType(tree) };
-                        library_type[n] = form.add_on(page, r, check);
-                    }
                     form.add_on(page, Rect::new(x0, y, cw, 20), Widget::Label { text: "DEFAULT PLAYLIST LOCATION".into(), dim: true });
                     y += 26;
                     // Where the playlist dialogs start: a button picks the folder, the field shows it.
@@ -1041,7 +1027,6 @@ impl Preferences {
             theme_sel,
             fonts,
             status,
-            library_type,
             playlist_dir_shown: s.playlist_dir.clone(),
             hotkey_list,
             hotkey_status,
@@ -1150,13 +1135,6 @@ impl Preferences {
                     model.settings_mut().theme = crate::theme::THEMES[t].name.to_string();
                     model.pl_dirty += 1;
                 }
-                true
-            }
-            Event::Toggled(Act::LibraryType(tree), _) => {
-                // One or the other, never both: the one clicked is the one chosen.
-                self.form.set_checked(self.library_type[0], !tree);
-                self.form.set_checked(self.library_type[1], tree);
-                model.set_library_type(tree);
                 true
             }
             Event::Clicked(Act::SetPlaylistFolder) => {
@@ -1419,47 +1397,6 @@ pub(crate) mod tests {
         let r = check_box(&mut p, &mut m, Flag::AutoAdvance);
         click(&mut p, &mut m, r);
         assert_eq!((m.settings().dim_inactive, m.settings().pladv), (!dim, !adv));
-    }
-
-    #[test]
-    fn the_media_library_type_is_one_of_two_and_applies_at_once() {
-        let mut m = songs(&[]);
-        let mut p = Panel::open(PanelKind::Preferences, &m);
-        let types = |p: &Panel| {
-            let Panel::Prefs(pr) = p else { unreachable!() };
-            pr.library_type
-        };
-        let ticked = |p: &Panel| {
-            let Panel::Prefs(pr) = p else { unreachable!() };
-            pr.library_type.map(|i| matches!(pr.form.widget(i), Widget::Check { checked: true, .. }))
-        };
-        assert!(!m.settings().ml_foldertree && !m.library.tree_mode, "the id3 library is the default");
-        assert_eq!(ticked(&p), [true, false]);
-        let [id3, tree] = types(&p);
-        // Both are on the Media Library page, with the labels asked for.
-        let Panel::Prefs(pr) = &p else { unreachable!() };
-        assert_eq!(pr.form.page_of(id3), pr.form.page_of(tree));
-        let labels: Vec<String> = [id3, tree]
-            .iter()
-            .map(|&i| match pr.form.widget(i) {
-                Widget::Check { label, .. } => label.clone(),
-                _ => String::new(),
-            })
-            .collect();
-        assert_eq!(labels, ["Media Library id3", "Media Library Foldertree"]);
-
-        let r = reach(&mut p, &mut m, tree);
-        click(&mut p, &mut m, r);
-        assert!(m.settings().ml_foldertree && m.library.tree_mode, "the folder tree at once");
-        assert_eq!(ticked(&p), [false, true], "never both");
-        // Clicking the one that is chosen keeps it chosen.
-        click(&mut p, &mut m, r);
-        assert!(m.settings().ml_foldertree);
-        assert_eq!(ticked(&p), [false, true]);
-        let r = reach(&mut p, &mut m, id3);
-        click(&mut p, &mut m, r);
-        assert!(!m.settings().ml_foldertree && !m.library.tree_mode);
-        assert_eq!(ticked(&p), [true, false]);
     }
 
     #[cfg(windows)]

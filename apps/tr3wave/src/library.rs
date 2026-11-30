@@ -966,6 +966,7 @@ impl Model {
     }
 
     /// Chooses which library the window shows: the tags (false) or the folder tree.
+    #[cfg(test)]
     pub fn set_library_type(&mut self, tree: bool) {
         self.settings_mut().ml_foldertree = tree;
         self.library.tree_mode = tree;

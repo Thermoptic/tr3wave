@@ -6,6 +6,10 @@ All notable changes to tr3wave are documented here. The format follows
 
 ## [Unreleased]
 
+### Removed
+
+- **Media Library type** is gone from Preferences. The window always shows the folder tree, so the choice between it and a tag library did nothing.
+
 ### Fixed
 
 - **Copy playlist to clipboard** is back: in the right-click menu of an empty place in PLAYLISTWIN (and of a track), and in the Tools menu. It puts every file of the playlist on the clipboard as files, to paste into a folder of the file manager; web addresses have no file and are left out.
