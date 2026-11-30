@@ -460,7 +460,7 @@ mod tests {
         for size in 9..=22 {
             let c = PlColumns::new(Rect::new(0, 0, 640, 300), size);
             let date = c.modified.expect("room for the date in a wide list");
-            let (date_w, time_w) = (font.width("2026-11-18 20:41", size as u32), font.width("1:02:03", size as u32));
+            let (date_w, time_w) = (font.width("2026-11-18", size as u32), font.width("1:02:03", size as u32));
             assert!(date_w <= date.1, "size {size}: the date is {date_w} wide in a cell {} wide", date.1);
             assert!(time_w <= c.time.1, "size {size}: the time is {time_w} wide in a cell {} wide", c.time.1);
             // What sits between the end of the time and the start of the date.
@@ -515,7 +515,7 @@ mod tests {
         std::fs::write(&file, b"x").unwrap();
         let v = PlView::default();
         let date = v.modified(&file.to_string_lossy());
-        assert!(date.len() == 16 && date.starts_with("20") && date.as_bytes()[10] == b' ', "written as Explorer does: {date:?}");
+        assert!(date.len() == 10 && date.starts_with("20") && date.as_bytes()[4] == b'-', "a day, no time: {date:?}");
         assert_eq!(v.modified("http://radio:8000/live"), "", "a stream has no date");
         assert_eq!(v.modified("/no/such/file.mp3"), "");
         let _ = std::fs::remove_file(file);

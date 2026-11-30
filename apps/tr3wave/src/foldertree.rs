@@ -270,11 +270,9 @@ fn label(path: &str) -> String {
     Path::new(path).file_name().map_or_else(|| path.to_string(), |n| n.to_string_lossy().into_owned())
 }
 
-/// A file's time as Explorer writes it: `2026-11-18 20:41`, in local time.
+/// The day a file was changed, `2026-11-18`, in local time (no time of day).
 pub(crate) fn date_text(at: SystemTime) -> String {
-    jiff::Timestamp::try_from(at)
-        .map(|t| t.to_zoned(jiff::tz::TimeZone::system()).strftime("%Y-%m-%d %H:%M").to_string())
-        .unwrap_or_default()
+    jiff::Timestamp::try_from(at).map(|t| t.to_zoned(jiff::tz::TimeZone::system()).strftime("%Y-%m-%d").to_string()).unwrap_or_default()
 }
 
 fn slot(list: List) -> usize {
@@ -1438,7 +1436,7 @@ mod tests {
         for px in 9..=22 {
             let cols = FolderTree::columns(rect(0, 0, 640, 300), px);
             let &(_, _, w) = cols.iter().find(|c| c.0 == SortBy::Date).expect("the date shows in a wide list");
-            let text = font.width("2026-11-18 20:41", px as u32);
+            let text = font.width("2026-11-18", px as u32);
             assert!(text + 8 <= w, "size {px}: the date is {text} wide in a column {w} wide");
         }
         assert!(FolderTree::columns(rect(0, 0, 200, 300), 12).iter().all(|c| c.0 == SortBy::Name), "a narrow list leaves it out");
@@ -1885,10 +1883,10 @@ y.ogg
     }
 
     #[test]
-    fn dates_are_written_as_explorer_does() {
+    fn dates_are_written_as_a_day_without_the_time() {
         let at = SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000);
         let text = date_text(at);
-        assert_eq!(text.len(), 16, "{text}");
+        assert_eq!(text.len(), 10, "{text}");
         assert!(text.starts_with("2023-11-1"), "{text}");
     }
 

@@ -8,6 +8,7 @@ All notable changes to tr3wave are documented here. The format follows
 
 ### Changed
 
+- The Modified column, in the folder list and in the playlist, shows the date only, not the time of day.
 - Only the column that has the keys shows its selected rows. Tab and a click move the mark to the
   other column: the row marked there last is shown again, or the top row if none was.
 - **tr3wave** is the first theme in the list and the default theme (a settings file that names
