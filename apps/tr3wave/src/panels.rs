@@ -1,4 +1,4 @@
-//! tr3wave's own dialog windows: Jump to file and Preferences (File info and
+//! tr3wave's own dialog windows: Preferences (File info and
 //! Album art are in `fileinfo.rs`, the Plug-ins window in `plugins.rs`).
 //! Each is a [`Form`] plus the logic that turns its events into changes to
 //! the [`Model`]; the windows live in `shellpanel.rs`.
@@ -14,9 +14,6 @@ use tr3wave_core::Command;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PanelKind {
-    JumpToFile,
-    /// The same search for the files in the Media Library's folder tree.
-    LibraryJump,
     FileInfo,
     Preferences,
     AlbumArt,
@@ -77,8 +74,6 @@ pub enum Act {
 }
 
 pub enum Panel {
-    Jump(JumpToFile),
-    LibJump(LibraryJump),
     Info(FileInfo),
     Prefs(Preferences),
     Art(AlbumArt),
@@ -103,8 +98,6 @@ impl Panel {
 
     pub fn open(kind: PanelKind, model: &Model) -> Panel {
         match kind {
-            PanelKind::JumpToFile => Panel::Jump(JumpToFile::new(model)),
-            PanelKind::LibraryJump => Panel::LibJump(LibraryJump::new(model)),
             PanelKind::FileInfo => Panel::Info(FileInfo::new(model)),
             PanelKind::Preferences => {
                 let mut p = Panel::Prefs(Preferences::new(
@@ -128,8 +121,6 @@ impl Panel {
 
     pub fn kind(&self) -> PanelKind {
         match self {
-            Panel::Jump(_) => PanelKind::JumpToFile,
-            Panel::LibJump(_) => PanelKind::LibraryJump,
             Panel::Info(_) => PanelKind::FileInfo,
             Panel::Prefs(_) => PanelKind::Preferences,
             Panel::Art(_) => PanelKind::AlbumArt,
@@ -142,8 +133,6 @@ impl Panel {
 
     pub fn title(&self) -> &'static str {
         match self {
-            Panel::Jump(_) => "Jump to file",
-            Panel::LibJump(_) => "Jump to file in the library",
             Panel::Info(_) => "File info",
             Panel::Prefs(_) => "Preferences",
             Panel::Art(_) => "Album art",
@@ -156,8 +145,6 @@ impl Panel {
 
     pub fn form(&self) -> &Form<Act> {
         match self {
-            Panel::Jump(p) => &p.form,
-            Panel::LibJump(p) => &p.form,
             Panel::Info(p) => &p.form,
             Panel::Prefs(p) => &p.form,
             Panel::Art(p) => &p.form,
@@ -170,8 +157,6 @@ impl Panel {
 
     pub fn form_mut(&mut self) -> &mut Form<Act> {
         match self {
-            Panel::Jump(p) => &mut p.form,
-            Panel::LibJump(p) => &mut p.form,
             Panel::Info(p) => &mut p.form,
             Panel::Prefs(p) => &mut p.form,
             Panel::Art(p) => &mut p.form,
@@ -186,8 +171,6 @@ impl Panel {
     /// should close.
     pub fn handle(&mut self, ev: Event<Act>, model: &mut Model) -> bool {
         match self {
-            Panel::Jump(p) => p.handle(ev, model),
-            Panel::LibJump(p) => p.handle(ev, model),
             Panel::Info(p) => p.handle(ev, model),
             Panel::Prefs(p) => p.handle(ev, model),
             Panel::Art(p) => p.handle(ev),
@@ -225,13 +208,6 @@ impl Panel {
     pub fn mouse_release(&mut self) {
         if let Panel::Folders(p) = self {
             p.mouse_release();
-        }
-    }
-
-    /// The playlist changed while the panel is open.
-    pub fn playlist_changed(&mut self, model: &Model) {
-        if let Panel::Jump(p) = self {
-            p.refilter(model);
         }
     }
 
@@ -290,7 +266,7 @@ pub(crate) fn search_form(title: &str, hint: &str, width: i32, rows: i32, go: &s
     (form, search, list)
 }
 
-// --- Jump to file ---------------------------------------------------------------
+// --- Search -----------------------------------------------------------------------
 
 /// Playlist positions whose title contains every word of `query`, ignoring case.
 pub fn search<'a>(titles: impl Iterator<Item = &'a str>, query: &str) -> Vec<usize> {
@@ -304,104 +280,6 @@ pub fn search<'a>(titles: impl Iterator<Item = &'a str>, query: &str) -> Vec<usi
         })
         .map(|(i, _)| i)
         .collect()
-}
-
-/// Search the playlist as you type; Enter plays the selected entry.
-pub struct JumpToFile {
-    form: Form<Act>,
-    search: usize,
-    list: usize,
-    /// The playlist position of each visible row.
-    shown: Vec<usize>,
-}
-
-impl JumpToFile {
-    fn new(model: &Model) -> JumpToFile {
-        let (form, search, list) = search_form("Jump to file", "Enter plays it", 440, 12, "Jump");
-        let mut p = JumpToFile { form, search, list, shown: vec![] };
-        p.refilter(model);
-        p
-    }
-
-    /// Lists the entries matching the search, keeping the selected entry (or
-    /// else the playing one) selected.
-    fn refilter(&mut self, model: &Model) {
-        let keep = self.form.selected(self.list).and_then(|r| self.shown.get(r).copied()).or(model.playlist.current());
-        let entries = model.playlist.entries();
-        self.shown = search(entries.iter().map(|e| e.display.as_str()), self.form.text(self.search));
-        let rows = self.shown.iter().map(|&i| format!("{}. {}", i + 1, entries[i].display)).collect();
-        let select = keep.and_then(|k| self.shown.iter().position(|&i| i == k)).unwrap_or(0);
-        self.form.set_rows(self.list, rows, Some(select));
-    }
-
-    fn handle(&mut self, ev: Event<Act>, model: &mut Model) -> bool {
-        match ev {
-            Event::Edited => {
-                // A new search starts from the best match, not the old selection.
-                self.form.set_rows(self.list, vec![], None);
-                self.refilter(model);
-                true
-            }
-            Event::Clicked(Act::Ok) | Event::Activated => match self.form.selected(self.list).and_then(|r| self.shown.get(r)) {
-                Some(&i) => {
-                    model.play_index(i);
-                    false
-                }
-                None => true,
-            },
-            Event::Clicked(_) | Event::Cancel => false,
-            _ => true,
-        }
-    }
-}
-
-/// Search the files of the folder the Media Library shows as you type; Enter
-/// goes to the one picked, as a double click on it would.
-pub struct LibraryJump {
-    form: Form<Act>,
-    search: usize,
-    list: usize,
-    /// The place in the library's right list of each visible row.
-    shown: Vec<usize>,
-}
-
-impl LibraryJump {
-    fn new(model: &Model) -> LibraryJump {
-        let hint = "Enter marks it in the list";
-        let (form, search, list) = search_form("Jump to file", hint, 440, 12, "Jump");
-        let mut p = LibraryJump { form, search, list, shown: vec![] };
-        p.refilter(model);
-        p
-    }
-
-    /// Lists the files and folders matching the search.
-    fn refilter(&mut self, model: &Model) {
-        let rows = model.library.tree.jump_rows();
-        let found = search(rows.iter().map(|r| r.1.as_str()), self.form.text(self.search));
-        self.shown = found.iter().map(|&i| rows[i].0).collect();
-        let texts = found.iter().map(|&i| rows[i].1.clone()).collect();
-        self.form.set_rows(self.list, texts, Some(0));
-    }
-
-    fn handle(&mut self, ev: Event<Act>, model: &mut Model) -> bool {
-        match ev {
-            Event::Edited => {
-                self.refilter(model);
-                true
-            }
-            Event::Clicked(Act::Ok) | Event::Activated => match self.form.selected(self.list).and_then(|r| self.shown.get(r)) {
-                Some(&n) => {
-                    // Marked in the library's list, not opened or played.
-                    model.library.tree.jump_to(n);
-                    model.pl_dirty += 1;
-                    false
-                }
-                None => true,
-            },
-            Event::Clicked(_) | Event::Cancel => false,
-            _ => true,
-        }
-    }
 }
 
 // --- Preferences ----------------------------------------------------------------
@@ -1238,14 +1116,6 @@ pub(crate) mod tests {
         p.handle(ev, m)
     }
 
-    fn rows(p: &Panel) -> Vec<String> {
-        let Panel::Jump(j) = p else { panic!("not jump to file") };
-        match j.form.widget(j.list) {
-            Widget::List { rows, .. } => rows.clone(),
-            _ => unreachable!(),
-        }
-    }
-
     /// Clicks the button for `act`.
     pub(crate) fn click_button(p: &mut Panel, m: &mut Model, act: Act) -> bool {
         let i = (0..).find(|&i| matches!(p.form().widget(i), Widget::Button { action, .. } if *action == act)).unwrap();
@@ -1262,36 +1132,6 @@ pub(crate) mod tests {
         assert_eq!(search(titles.into_iter(), "FLOYD time"), [0]);
         assert_eq!(search(titles.into_iter(), "  "), [0, 1, 2]);
         assert!(search(titles.into_iter(), "jazz").is_empty());
-    }
-
-    #[test]
-    fn jump_to_file_filters_and_plays() {
-        let mut m = songs(&["Alpha", "Beta", "Gamma", "Alphabet"]);
-        let mut p = Panel::open(PanelKind::JumpToFile, &m);
-        assert_eq!(rows(&p).len(), 4);
-        assert!(type_text(&mut p, &mut m, "alp"));
-        assert_eq!(rows(&p), ["1. Alpha", "4. Alphabet"]);
-        press(&mut p, &mut m, Key::Down);
-        assert!(!press(&mut p, &mut m, Key::Enter), "jumping closes the window");
-        assert_eq!(m.playlist.current(), Some(3));
-    }
-
-    #[test]
-    fn jump_to_file_follows_the_playlist() {
-        let mut m = songs(&["Alpha", "Beta"]);
-        let mut p = Panel::open(PanelKind::JumpToFile, &m);
-        type_text(&mut p, &mut m, "a");
-        m.on_expanded(
-            vec![Item { location: "/x.mp3".into(), title: Some("Delta".into()), length_ms: None }],
-            crate::model::AddMode::Append,
-        );
-        p.playlist_changed(&m);
-        assert_eq!(rows(&p), ["1. Alpha", "2. Beta", "3. Delta"]);
-        // Nothing matches: Enter does nothing, Escape closes.
-        type_text(&mut p, &mut m, "zzz");
-        assert!(press(&mut p, &mut m, Key::Enter));
-        assert!(!press(&mut p, &mut m, Key::Escape));
-        assert_eq!(m.playlist.current(), None);
     }
 
     #[test]
@@ -1743,33 +1583,6 @@ pub(crate) mod tests {
         push(&mut p, &mut m, Act::HotkeysAllDefault);
         assert!(BINDINGS.iter().enumerate().all(|(i, _)| m.keymap.is_default(i)));
         let _ = Chord::parse("A");
-    }
-
-    #[test]
-    fn jump_to_file_in_the_library_filters_the_files_seen_and_picks_the_one_chosen() {
-        let dir = std::env::temp_dir().join(format!("tr3wave-libjump-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        for f in ["alpha one.mp3", "beta two.mp3", "alpha three.mp3"] {
-            std::fs::write(dir.join(f), b"x").unwrap();
-        }
-        let mut m = songs(&[]);
-        m.set_library_type(true);
-        m.library.tree.add_root(&dir.to_string_lossy());
-        let mut p = Panel::open(PanelKind::LibraryJump, &m);
-        let rows = |p: &Panel| -> Vec<String> {
-            let Panel::LibJump(j) = p else { panic!("not the library's jump window") };
-            let Widget::List { rows, .. } = j.form.widget(j.list) else { panic!() };
-            rows.clone()
-        };
-        assert_eq!(rows(&p), ["alpha one", "alpha three", "beta two"]);
-        type_text(&mut p, &mut m, "alpha");
-        assert_eq!(rows(&p), ["alpha one", "alpha three"], "filtered as you type");
-        type_text(&mut p, &mut m, " three");
-        assert_eq!(rows(&p), ["alpha three"]);
-        assert!(!press(&mut p, &mut m, Key::Enter), "Enter marks it and closes the window");
-        assert!(m.library.picked().iter().any(|f| f.ends_with("alpha three.mp3")), "the file is the one picked now");
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

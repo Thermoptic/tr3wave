@@ -244,18 +244,6 @@ mod tests {
                 crate::gfx::tests::check(&format!("dialog-preferences-{name}.png"), &drawn(PanelKind::Preferences, Some(n)));
             }
             crate::gfx::tests::check("dialog-copy-device.png", &drawn(PanelKind::CopyToDevice, None));
-            // The search dialogs, with a few tracks and one typed letter.
-            let mut model = Model::for_tests();
-            for f in ["Norrsken", "Tidvatten", "Havsbris", "Dimman lattar", "Sommarnatt"] {
-                model.playlist.push(tr3wave_core::playlist::Entry::new(format!("C:/Music/{f}.mp3")));
-            }
-            let mut panel = Panel::open(PanelKind::JumpToFile, &model);
-            let ev = panel.form_mut().key(FormKey::Char('s'));
-            panel.handle(ev, &mut model);
-            let mut font = Font::load("Segoe UI");
-            let mut frame = Bitmap::new(panel.form().w, panel.form().h, 0);
-            panel.form().draw(&mut Pen::new(&mut frame, &mut font, 100));
-            crate::gfx::tests::check("dialog-jump.png", &frame);
             // With a folder and two files, named in the order of the playlist.
             let mut model = Model::for_tests();
             for f in ["Cargo.toml", "src/main.rs"] {

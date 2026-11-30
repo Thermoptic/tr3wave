@@ -8,6 +8,7 @@ All notable changes to tr3wave are documented here. The format follows
 
 ### Changed
 
+- **J opens a search bar, not a window.** It sits at the foot of the column that has the keys (ROOTWIN, FOLDERWIN or PLAYLISTWIN), with a field and a *Jump* button. You type at once and the column shows only the rows that have every word you typed, the first one picked; the arrow keys, Page keys, Home and End move the pick. Enter or *Jump* goes to the pick and plays it (in ROOTWIN it shows that folder), the bar goes away and the whole list comes back with the pick marked; Esc closes the bar and leaves things as they were. In PLAYLISTWIN the rows keep their own numbers while they are filtered, and a double click on a match goes to it. The old Jump to file windows are gone; the menu items and the key (`J`) are the same.
 - **Jump to file, the same search in the library, and History have the look of Preferences**: a title and a line under it, margins of 28, a search field, a rounded list and buttons, close together with margins of 16, instead of the cramped label that was cut to "Search fo…".
 - **Selected rows are a soft tint with no edge** in FOLDERWIN and PLAYLISTWIN: the thin accent outline round the row the keyboard is on is gone. The rows keep their round corners.
 - **PLAYERWIN fine-tuning**: the name of the track sits one pixel lower and the folder line below it four pixels lower, the volume slider is longer (117 pixels) and further from the right edge (23 pixels), and the triangle in the play button is one pixel further right.

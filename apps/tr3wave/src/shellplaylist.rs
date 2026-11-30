@@ -38,6 +38,10 @@ pub struct PlView {
     dates: std::cell::RefCell<std::collections::HashMap<String, String>>,
     /// What the list was last ordered by, and whether it is the way down: shown as an arrow in the heading.
     pub sort: Option<(PlSort, bool)>,
+    /// The search bar (J) is open: the places in the playlist of the rows that match, which are the only rows shown.
+    pub find: Option<Vec<usize>>,
+    /// The match that is picked, by its place among the matches.
+    pub find_sel: usize,
 }
 
 /// Where the columns of a row are, for rows `rows` wide and text `size` pixels big: each is the
@@ -100,13 +104,75 @@ pub enum Act {
 }
 
 impl PlView {
+    /// How many rows the list shows: all of the playlist's `len`, or the matches of an open search.
+    pub fn rows(&self, len: usize) -> usize {
+        self.find.as_ref().map_or(len, Vec::len)
+    }
+
+    /// The place in the playlist of shown row `k`.
+    fn place(&self, k: usize) -> usize {
+        self.find.as_ref().and_then(|h| h.get(k).copied()).unwrap_or(k)
+    }
+
+    /// Opens the search, or changes what it looks for: the rows whose title has every word of `text`, the first picked.
+    pub fn set_find(&mut self, pl: &Playlist, text: &str) {
+        let hits = (0..pl.len()).filter(|&n| pl.entry(n).is_some_and(|e| crate::find::words_match(&e.display, text))).collect();
+        self.find = Some(hits);
+        (self.find_sel, self.scroll) = (0, 0);
+    }
+
+    /// Closes the search: every row is shown again.
+    pub fn clear_find(&mut self) {
+        self.find = None;
+        self.find_sel = 0;
+    }
+
+    /// The row in the playlist that the search has picked.
+    pub fn find_target(&self) -> Option<usize> {
+        self.find.as_ref()?.get(self.find_sel).copied()
+    }
+
+    /// Picks the match that is the playlist's row `n`.
+    pub fn find_pick(&mut self, n: usize) {
+        if let Some(k) = self.find.as_ref().and_then(|h| h.iter().position(|&m| m == n)) {
+            self.find_sel = k;
+        }
+    }
+
+    /// A key that moves the pick among the matches.
+    pub fn find_move(&mut self, key: Key, page: usize) {
+        let len = self.rows(0);
+        if len == 0 {
+            return;
+        }
+        self.find_sel = match key {
+            Key::Up => self.find_sel.saturating_sub(1),
+            Key::Down => self.find_sel + 1,
+            Key::PageUp => self.find_sel.saturating_sub(page),
+            Key::PageDown => self.find_sel + page,
+            Key::Home => 0,
+            _ => len - 1,
+        }
+        .min(len - 1);
+        let row = self.find_sel;
+        if row < self.scroll {
+            self.scroll = row;
+        } else if row >= self.scroll + page {
+            self.scroll = row + 1 - page;
+        }
+        self.clamp(0, page);
+    }
+
     /// Keeps `scroll` within the playlist.
     pub fn clamp(&mut self, len: usize, page: usize) {
-        self.scroll = self.scroll.min(len.saturating_sub(page));
+        self.scroll = self.scroll.min(self.rows(len).saturating_sub(page));
     }
 
     /// Scrolls so that `row` is on screen.
     pub fn show(&mut self, row: usize, len: usize, page: usize) {
+        if self.find.is_some() {
+            return;
+        }
         if row < self.scroll {
             self.scroll = row;
         } else if row >= self.scroll + page {
@@ -126,8 +192,8 @@ impl PlView {
         if !l.rows.contains(x, y) {
             return None;
         }
-        let n = self.scroll + ((y - l.rows.y) / ROW_H_PLAYLIST) as usize;
-        (n < len).then_some(n)
+        let k = self.scroll + ((y - l.rows.y) / ROW_H_PLAYLIST) as usize;
+        (k < self.rows(len)).then(|| self.place(k))
     }
 
     /// When the file at `location` was last changed, written as in the folder list; nothing for a stream or a missing file.
@@ -284,7 +350,8 @@ pub fn draw(
 ) {
     let l = PlLayout::new(panel);
     let page = l.page();
-    let scroll = view.scroll.min(pl.len().saturating_sub(page));
+    let shown = view.rows(pl.len());
+    let scroll = view.scroll.min(shown.saturating_sub(page));
     let mut texts: Vec<Text> = Vec::new();
     let text_y = |row: Rect| row.y + (row.h - crate::pen::size()) / 2 - 1;
     // The columns: the number, the name, the time and (when there is room) when the file was changed.
@@ -310,11 +377,14 @@ pub fn draw(
     }
     let rule = on_screen(pct, Rect::new(l.columns.x, l.columns.y + l.columns.h - 1, l.columns.w, 1));
     frame.fill(rule.x, rule.y, rule.w, rule.h.max(1), BORDER());
-    for (k, n) in (scroll..pl.len().min(scroll + page)).enumerate() {
+    for (k, i) in (scroll..shown.min(scroll + page)).enumerate() {
+        let n = view.place(i);
         let Some(e) = pl.entry(n) else { continue };
         let row = Rect::new(l.rows.x, l.rows.y + k as i32 * ROW_H_PLAYLIST, l.rows.w, ROW_H_PLAYLIST);
         let pill = on_screen(pct, Rect::new(row.x, row.y + 1, row.w, row.h - 2));
-        if e.selected {
+        // While searching, the tint marks the pick; else the rows selected.
+        let marked = if view.find.is_some() { view.find_target() == Some(n) } else { e.selected };
+        if marked {
             // A soft tint, no edge.
             gfx::fill_round(frame, pill.x, pill.y, pill.w, pill.h, screen(pct, RADIUS_BUTTON), ACCENT_SOFT());
         }
@@ -334,9 +404,10 @@ pub fn draw(
             texts.push((dx, text_y(row), view.modified(&e.location), DIM(), (dx, dw), true));
         }
     }
-    if pl.is_empty() {
+    if pl.is_empty() || shown == 0 {
         let row = Rect::new(l.rows.x, l.rows.y, l.rows.w, ROW_H_PLAYLIST);
-        texts.push((row.x + 8, text_y(row), "Double-click a file or a folder to play it.".into(), DIM(), (row.x, row.w), false));
+        let note = if pl.is_empty() { "Double-click a file or a folder to play it." } else { "Nothing matches." };
+        texts.push((row.x + 8, text_y(row), note.into(), DIM(), (row.x, row.w), false));
     }
     // Where tracks carried here would go: a line between two rows.
     if let Some(at) = drop_at.filter(|&at| at >= scroll && at <= scroll + page) {
@@ -344,9 +415,9 @@ pub fn draw(
         let s = on_screen(pct, Rect::new(l.rows.x + 4, y - 1, l.rows.w - 8, 2));
         gfx::fill_round(frame, s.x, s.y, s.w, s.h.max(2), s.h.max(2) / 2, ACCENT());
     }
-    if pl.len() > page {
-        let h = (l.bar.h * page as i32 / pl.len() as i32).max(16).min(l.bar.h);
-        let y = l.bar.y + (l.bar.h - h) * scroll as i32 / (pl.len() - page) as i32;
+    if shown > page {
+        let h = (l.bar.h * page as i32 / shown as i32).max(16).min(l.bar.h);
+        let y = l.bar.y + (l.bar.h - h) * scroll as i32 / (shown - page) as i32;
         let s = on_screen(pct, Rect::new(l.bar.x + 1, y, l.bar.w - 2, h));
         gfx::fill_round(frame, s.x, s.y, s.w, s.h, s.w / 2, SCROLL());
     }
@@ -553,5 +624,34 @@ mod tests {
         let mut pl = list(2);
         pl.push(Entry::new("/music/unknown.mp3"));
         assert!(summary(&pl).ends_with('+'), "a length is missing: {}", summary(&pl));
+    }
+
+    #[test]
+    fn a_search_shows_only_the_matches_and_a_press_finds_the_row_in_the_playlist() {
+        let pl = list(12);
+        let mut view = PlView::default();
+        view.set_find(&pl, "track 1");
+        assert_eq!(view.rows(pl.len()), 3, "Track 1, Track 10 and Track 11");
+        assert_eq!(view.find_target(), Some(1), "the first match is the pick");
+        view.find_move(Key::Down, 10);
+        assert_eq!(view.find_target(), Some(10));
+        view.find_move(Key::End, 10);
+        assert_eq!(view.find_target(), Some(11));
+        view.find_move(Key::Down, 10);
+        assert_eq!(view.find_target(), Some(11), "stops at the last match");
+        let l = layout();
+        let at = |k: i32| view.row_at(&l, pl.len(), l.rows.x + 5, l.rows.y + k * ROW_H_PLAYLIST + 2);
+        assert_eq!(
+            (at(0), at(1), at(2), at(3)),
+            (Some(1), Some(10), Some(11), None),
+            "the rows shown are the matches, found in the playlist"
+        );
+        view.find_pick(10);
+        assert_eq!(view.find_target(), Some(10));
+        view.set_find(&pl, "zzz");
+        assert_eq!((view.rows(pl.len()), view.find_target()), (0, None), "nothing matches");
+        view.clear_find();
+        assert_eq!(view.rows(pl.len()), 12, "the whole list is back");
+        assert_eq!(view.row_at(&l, pl.len(), l.rows.x + 5, l.rows.y + 2), Some(0));
     }
 }

@@ -17,6 +17,7 @@
 //!
 //! All sizes are in dialog pixels (×1); `pct` is the display's scaling.
 
+use crate::find::{self, Col, Find};
 use crate::foldertree::FolderTree;
 use crate::font::Font;
 use crate::gfx::{self, Icon, Icons};
@@ -58,6 +59,8 @@ pub struct Layout {
     pub bar: Rect,
     /// The size of the text of the columns, which decides how wide a date column has to be.
     pub text_px: i32,
+    /// The column that has a search bar open at its foot, which takes some of its height.
+    pub find: Option<Col>,
 }
 
 impl Layout {
@@ -94,6 +97,7 @@ impl Layout {
             playlist,
             bar,
             text_px: FONT_PX as i32,
+            find: None,
         }
     }
 }
@@ -104,11 +108,46 @@ impl Layout {
         Layout { text_px: px.clamp(6, 40), ..self }
     }
 
+    /// The same layout with a search bar open in `find`.
+    pub fn with_find(self, find: Option<Col>) -> Layout {
+        Layout { find, ..self }
+    }
+
+    /// The height a search bar takes off the foot of column `c`.
+    fn reserve(&self, c: Col) -> i32 {
+        if self.find == Some(c) {
+            find::FIND_H
+        } else {
+            0
+        }
+    }
+
+    /// The playlist column as far down as its rows go: a search bar takes the foot.
+    pub fn playlist_panel(&self) -> Rect {
+        Rect::new(self.playlist.x, self.playlist.y, self.playlist.w, self.playlist.h - self.reserve(Col::Playlist))
+    }
+
+    /// Where the search bar is, in the foot of the column it searches.
+    pub fn find_bar(&self) -> Option<Rect> {
+        let panel = match self.find? {
+            Col::Tree => self.tree,
+            Col::Contents => self.contents,
+            Col::Playlist => self.playlist,
+        };
+        Some(Rect::new(panel.x + 8, panel.y + panel.h - 8 - find::BAR_H, panel.w - 16, find::BAR_H))
+    }
+
+    /// The Jump button at the right end of the search bar.
+    pub fn find_button(&self) -> Option<Rect> {
+        let b = self.find_bar()?;
+        Some(Rect::new(b.x + b.w - find::BUTTON_W, b.y, find::BUTTON_W, b.h))
+    }
+
     /// Where the folder tree's two lists are: the rows of the left column,
     /// and the right list from its header down in the middle one.
     pub fn tree_place(&self) -> Place {
-        let inner = |r: Rect| Rect::new(r.x + 8, r.y + HEAD_H, r.w - 16, r.h - HEAD_H - 8);
-        let (left, right) = (inner(self.tree), inner(self.contents));
+        let inner = |r: Rect, c: Col| Rect::new(r.x + 8, r.y + HEAD_H, r.w - 16, r.h - HEAD_H - 8 - self.reserve(c));
+        let (left, right) = (inner(self.tree, Col::Tree), inner(self.contents, Col::Contents));
         let (px, gap) = (self.text_px, ROW_H - self.text_px);
         // The library code has its own rectangle type.
         let skin = |r: Rect| tr3wave_draw::Rect { x: r.x, y: r.y, w: r.w, h: r.h };
@@ -361,6 +400,8 @@ pub struct Content<'a> {
     pub maximized: bool,
     /// The window button the mouse is over.
     pub hover: Option<WinBtn>,
+    /// The search bar that is open, if one is.
+    pub find: Option<&'a Find>,
 }
 
 impl<'a> Content<'a> {
@@ -385,6 +426,7 @@ impl<'a> Content<'a> {
             eq: (false, false, "Presets"),
             maximized: false,
             hover: None,
+            find: None,
         }
     }
 }
@@ -409,7 +451,7 @@ fn on_screen(pct: i32, r: Rect) -> Rect {
 /// folder lists and the player bar.
 pub fn render(w: i32, h: i32, pct: i32, font: &mut Font, icons: &Icons, c: &Content) -> Bitmap {
     let mut frame = Bitmap::new(w, h, WINDOW());
-    let l = Layout::with_cols(dialog(pct, w), dialog(pct, h), c.cols).with_text(c.sizes.1);
+    let l = Layout::with_cols(dialog(pct, w), dialog(pct, h), c.cols).with_text(c.sizes.1).with_find(c.find.map(|f| f.col));
     for r in [l.tree, l.contents, l.playlist, l.bar] {
         let s = on_screen(pct, r);
         gfx::panel(&mut frame, s.x, s.y, s.w, s.h, screen(pct, RADIUS_PANEL), PANEL(), BORDER());
@@ -493,7 +535,10 @@ pub fn render(w: i32, h: i32, pct: i32, font: &mut Font, icons: &Icons, c: &Cont
     shellbar::draw(&mut frame, font, icons, pct, l.bar, c.bar, c.seeking);
     crate::pen::set_size(window_px);
     c.tree.draw_shell(&mut frame, font, icons, pct, l.tree_place(), c.playing);
-    shellplaylist::draw(&mut frame, font, icons, pct, l.playlist, c.playlist, c.pl_view, c.is_playing, c.drop_at);
+    shellplaylist::draw(&mut frame, font, icons, pct, l.playlist_panel(), c.playlist, c.pl_view, c.is_playing, c.drop_at);
+    if let (Some(f), Some(bar), Some(button)) = (c.find, l.find_bar(), l.find_button()) {
+        draw_find(&mut frame, font, pct, bar, button, f);
+    }
 
     // Menu bar: the names, side by side; the one whose menu is open is lit.
     let titles = shellmenu::bar_titles(font, pct, l.menu);
@@ -570,6 +615,30 @@ pub fn render(w: i32, h: i32, pct: i32, font: &mut Font, icons: &Icons, c: &Cont
     }
     crate::pen::set_size(crate::menu::FONT_PX as i32);
     frame
+}
+
+/// The search bar at the foot of a column: the field, with a cursor, and the Jump button.
+fn draw_find(frame: &mut Bitmap, font: &mut Font, pct: i32, bar: Rect, button: Rect, f: &Find) {
+    let field = Rect::new(bar.x, bar.y, bar.w - button.w - 6, bar.h);
+    let s = on_screen(pct, field);
+    gfx::panel(frame, s.x, s.y, s.w, s.h, screen(pct, RADIUS_BUTTON), PANEL(), ACCENT());
+    let b = on_screen(pct, button);
+    gfx::fill_round(frame, b.x, b.y, b.w, b.h, screen(pct, RADIUS_BUTTON), ACCENT());
+    let mut pen = Pen::new(frame, font, pct);
+    let y = bar.y + (bar.h - crate::pen::size()) / 2 - 1;
+    let (text, color) = if f.text.is_empty() { ("|".to_string(), TEXT()) } else { (format!("{}|", f.text), TEXT()) };
+    // The end of what is typed stays in view when it is longer than the field.
+    let room = field.w - 20;
+    let shown = if pen.width(&text) > room {
+        let skip = text.chars().count().saturating_sub(1);
+        (0..skip).map(|n| text.chars().skip(n).collect::<String>()).find(|t| pen.width(t) <= room).unwrap_or_else(|| "|".into())
+    } else {
+        text
+    };
+    pen.text(field.x + 10, y, &shown, color, field.x + 10, room);
+    let label = "Jump";
+    let w = pen.width(label);
+    pen.text(button.x + (button.w - w) / 2, y, label, ON_DARK(), button.x, button.w);
 }
 
 /// The pictures `--render-shell=<dir>` writes: the default size, the least
@@ -1080,5 +1149,54 @@ mod tests {
             crate::gfx::tests::check(n, &Bitmap::decode(&std::fs::read(dir.join(n)).unwrap()).unwrap());
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_search_bar_takes_the_foot_of_its_column_and_is_drawn_there() {
+        use crate::find::{Col, Find};
+        let plain = Layout::new(1100, 700);
+        assert!(plain.find_bar().is_none());
+        for col in [Col::Tree, Col::Contents, Col::Playlist] {
+            let l = Layout::new(1100, 700).with_find(Some(col));
+            let (bar, button) = (l.find_bar().unwrap(), l.find_button().unwrap());
+            let panel = match col {
+                Col::Tree => l.tree,
+                Col::Contents => l.contents,
+                Col::Playlist => l.playlist,
+            };
+            assert!(inside(bar, panel) && inside(button, bar), "{col:?}: the bar and its button are in the column");
+        }
+        // The rows of the column stop above the bar; the other columns keep theirs.
+        let l = Layout::new(1100, 700).with_find(Some(Col::Playlist));
+        let rows = shellplaylist::PlLayout::new(l.playlist_panel()).rows;
+        assert!(rows.y + rows.h + 8 <= l.find_bar().unwrap().y, "the last row is clear of the bar");
+        assert_eq!(l.playlist_panel().y, l.playlist.y);
+        let (with, without) = (l.tree_place().panes.unwrap(), plain.tree_place().panes.unwrap());
+        assert_eq!((with.0.h, with.1.h), (without.0.h, without.1.h), "the folder columns are not searched");
+        let tree = Layout::new(1100, 700).with_find(Some(Col::Tree)).tree_place().panes.unwrap();
+        assert!(tree.0.h < without.0.h && tree.1.h == without.1.h, "only the searched list is shorter");
+
+        // Drawn: the playlist shows the matches, with the bar under them.
+        let mut pl = Playlist::new();
+        for (i, t) in
+            ["Air - Night Hunter", "Air - Sing Sang Sung", "Norrsken - Tidvatten", "Havsbris", "Air - Sexy Boy"].iter().enumerate()
+        {
+            let mut e = tr3wave_core::playlist::Entry::new(format!("/m/{i}.mp3"));
+            e.display = (*t).into();
+            e.length_ms = Some(200_000);
+            pl.push(e);
+        }
+        let mut view = PlView::default();
+        view.set_find(&pl, "air");
+        let find = Find { col: Col::Playlist, text: "air".into() };
+        let (tree, bar) = (FolderTree::default(), BarView::sample());
+        let content = Content { focus: Focus::Playlist, find: Some(&find), ..Content::new(&bar, &tree, &pl, &view) };
+        let mut font = Font::load("Segoe UI");
+        let frame = render(MIN_SIZE.0, MIN_SIZE.1, 100, &mut font, &Icons::new(), &content);
+        let l = Layout::new(MIN_SIZE.0, MIN_SIZE.1).with_find(Some(Col::Playlist));
+        let button = l.find_button().unwrap();
+        assert_eq!(frame.get(button.x + 3, button.y + 3), Some(ACCENT()), "the Jump button is the accent colour");
+        #[cfg(windows)]
+        crate::gfx::tests::check("shell-find.png", &frame);
     }
 }

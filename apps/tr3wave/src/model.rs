@@ -68,6 +68,8 @@ pub enum UiReq {
     Dialog(DialogKind, Request),
     /// Open (or raise) one of tr3wave's own dialog windows.
     Panel(PanelKind),
+    /// Open the search bar (J) at the foot of the column that has the keys.
+    Find,
     /// Window visibility/size/scale changed; re-layout and redraw.
     Layout,
     Minimize,
@@ -1301,8 +1303,7 @@ impl Model {
             C::PlaylistOpen => self.request_dialog(DialogKind::LoadPlaylist),
             C::PlaylistSave => self.request_dialog(DialogKind::SavePlaylist),
             C::JumpToTime => self.request_dialog(DialogKind::JumpToTime),
-            C::JumpToFile => self.ui.push(UiReq::Panel(PanelKind::JumpToFile)),
-            C::LibraryJump => self.ui.push(UiReq::Panel(PanelKind::LibraryJump)),
+            C::JumpToFile | C::LibraryJump => self.ui.push(UiReq::Find),
             C::LibraryFilter => self.library.tree.filtering = true,
             C::LibraryReveal => {
                 if let Some(path) = self.library.picked().first() {

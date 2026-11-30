@@ -12,6 +12,7 @@ mod dialogs;
 mod edition;
 mod fileinfo;
 mod filetypes;
+mod find;
 #[cfg(target_os = "macos")]
 mod finder;
 mod folderedit;

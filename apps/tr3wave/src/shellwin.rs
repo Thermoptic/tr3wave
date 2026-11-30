@@ -4,6 +4,7 @@
 
 use crate::cli::{Options, Remote};
 use crate::dialogs::{self, DialogResult};
+use crate::find::{Col, Find, Out};
 use crate::font::Font;
 use crate::gfx::Icons;
 use crate::keymap::Scope;
@@ -110,6 +111,7 @@ pub fn run(opts: &Options) -> Result<(), String> {
         hotkeys,
         pl_seen: 0,
         dropped: Vec::new(),
+        find: None,
     };
     let result = event_loop.run_app(&mut app).map_err(|e| e.to_string());
     let _ = std::fs::remove_file(&socket);
@@ -169,6 +171,8 @@ struct ShellWindow {
     pl_seen: u64,
     /// Files dropped on the window from another program, taken in when the batch of events is over.
     dropped: Vec<std::path::PathBuf>,
+    /// The search bar (J) at the foot of a column, when one is open.
+    find: Option<Find>,
 }
 
 /// Where the window has not been kept yet.
@@ -214,7 +218,9 @@ impl ShellWindow {
     fn layout(&self) -> Layout {
         let (w, h) = self.size();
         let s = self.model.settings();
-        Layout::with_cols(dialog(self.pct, w), dialog(self.pct, h), (s.shell_tree_w, s.shell_contents_w)).with_text(s.window_font_px)
+        Layout::with_cols(dialog(self.pct, w), dialog(self.pct, h), (s.shell_tree_w, s.shell_contents_w))
+            .with_text(s.window_font_px)
+            .with_find(self.find.as_ref().map(|f| f.col))
     }
 
     fn bar(&self) -> BarLayout {
@@ -222,11 +228,138 @@ impl ShellWindow {
     }
 
     fn playlist_layout(&self) -> PlLayout {
-        PlLayout::new(self.layout().playlist)
+        PlLayout::new(self.layout().playlist_panel())
     }
 
     fn over_playlist(&self) -> bool {
         self.layout().playlist.contains(self.cursor.0, self.cursor.1)
+    }
+
+    /// The column the keys are in.
+    fn focused_col(&self) -> Col {
+        if self.focus == Focus::Playlist {
+            Col::Playlist
+        } else if self.model.library.tree.left_has_focus() {
+            Col::Tree
+        } else {
+            Col::Contents
+        }
+    }
+
+    /// Opens the search bar at the foot of the column that has the keys.
+    fn open_find(&mut self) {
+        if self.find.is_some() {
+            return;
+        }
+        let col = self.focused_col();
+        match col {
+            Col::Tree => self.model.library.tree.focus_left(true),
+            Col::Contents => self.model.library.tree.focus_left(false),
+            Col::Playlist => {
+                // Every row is shown to begin with, the row picked still the one lit.
+                self.pl.set_find(&self.model.playlist, "");
+                self.pl.find_pick(self.model.playlist.cursor);
+            }
+        }
+        self.find = Some(Find::new(col));
+        self.redraw();
+    }
+
+    /// Filters the column again for what is typed in the search bar.
+    fn refind(&mut self) {
+        let Some(f) = &self.find else { return };
+        let text = f.text.clone();
+        match f.col {
+            Col::Tree => self.model.library.tree.set_left_filter(&text),
+            Col::Contents => self.model.library.tree.set_find_filter(&text),
+            Col::Playlist => self.pl.set_find(&self.model.playlist, &text),
+        }
+    }
+
+    /// The playlist changed while it is searched: the matches are found again and the pick stays.
+    fn refind_playlist(&mut self) {
+        if let Some(Find { col: Col::Playlist, text }) = &self.find {
+            let (text, target) = (text.clone(), self.pl.find_target());
+            self.pl.set_find(&self.model.playlist, &text);
+            if let Some(n) = target {
+                self.pl.find_pick(n);
+            }
+        }
+    }
+
+    /// Closes the search bar and shows the whole column again; nothing is played.
+    fn close_find(&mut self) {
+        let Some(f) = self.find.take() else { return };
+        match f.col {
+            Col::Tree => self.model.library.tree.set_left_filter(""),
+            Col::Contents => self.model.library.tree.set_filter(String::new()),
+            Col::Playlist => self.pl.clear_find(),
+        }
+    }
+
+    /// Enter or the Jump button: goes to the pick and plays it, and the whole column comes back with it marked.
+    fn commit_find(&mut self) {
+        let Some(f) = self.find.take() else { return };
+        match f.col {
+            Col::Playlist => {
+                let target = self.pl.find_target();
+                self.pl.clear_find();
+                if let Some(n) = target {
+                    let (len, page) = (self.model.playlist.len(), self.playlist_layout().page());
+                    self.model.playlist.select_only(n);
+                    self.model.playlist.cursor = n;
+                    self.pl.anchor = n;
+                    self.pl.show(n, len, page);
+                    self.model.play_index(n);
+                }
+            }
+            Col::Contents => {
+                let marked = self.model.library.tree.marked_path();
+                self.model.library.tree.set_filter(String::new());
+                if let Some(path) = marked {
+                    self.model.library.tree.mark_path(&path);
+                    // What Enter does on that row in the list.
+                    let (_, run) = self.model.library.key(self.layout().tree_place(), FormKey::Enter, false);
+                    if let Some(c) = run {
+                        self.model.exec(open_command(c));
+                    }
+                }
+            }
+            // The folder picked stays on screen in the middle column.
+            Col::Tree => self.model.library.tree.set_left_filter(""),
+        }
+    }
+
+    /// A key while the search bar is open.
+    fn find_key(&mut self, event_loop: &ActiveEventLoop, event: &winit::event::KeyEvent) {
+        let keys: Vec<FormKey> = match &event.logical_key {
+            Key::Named(NamedKey::Escape) => vec![FormKey::Escape],
+            k if form_key(k).is_some() => form_key(k).into_iter().collect(),
+            _ if self.mods.control_key() || self.mods.alt_key() => vec![],
+            _ => event.text.iter().flat_map(|t| t.chars()).map(FormKey::Char).collect(),
+        };
+        for key in keys {
+            let Some(find) = self.find.as_mut() else { break };
+            let col = find.col;
+            match find.key(key) {
+                Out::None => {}
+                Out::Edited => self.refind(),
+                Out::Move(k) => match col {
+                    Col::Playlist => {
+                        let page = self.playlist_layout().page();
+                        self.pl.find_move(k, page);
+                    }
+                    _ => {
+                        let at = self.layout().tree_place();
+                        self.model.library.key(at, k, false);
+                    }
+                },
+                Out::Commit => self.commit_find(),
+                Out::Close => self.close_find(),
+            }
+        }
+        self.after_model(event_loop);
+        self.redraw();
     }
 
     /// Where the pointer is in the window, in dialog pixels, now. A drag from another program sends no mouse
@@ -486,7 +619,7 @@ impl ShellWindow {
         } else {
             None
         };
-        let page = PlLayout::new(self.layout().playlist).page();
+        let page = PlLayout::new(self.layout().playlist_panel()).page();
         let Some(surface) = &mut self.surface else { return };
         if w == 0 || h == 0 {
             return; // minimised
@@ -504,6 +637,7 @@ impl ShellWindow {
             playing: playing.as_deref(),
             playlist: &self.model.playlist,
             pl_view: &self.pl,
+            find: self.find.as_ref(),
             is_playing: self.model.state() == PlayState::Playing,
             focus: self.focus,
             menu: self.menu.as_ref(),
@@ -638,6 +772,9 @@ impl ShellWindow {
     fn press_lists(&mut self) {
         let (x, y) = self.cursor;
         let layout = self.layout();
+        if layout.find_button().is_some_and(|b| b.contains(x, y)) {
+            return self.commit_find();
+        }
         if layout.add_button().contains(x, y) {
             return self.model.exec(Command::LibraryAddFolder);
         }
@@ -686,6 +823,16 @@ impl ShellWindow {
                 return;
             }
             let len = self.model.playlist.len();
+            // With the search open a press picks a match, and a double click goes to it.
+            if self.pl.find.is_some() {
+                if let Some(n) = self.pl.row_at(&self.playlist_layout(), len, x, y) {
+                    self.pl.find_pick(n);
+                    if double {
+                        self.commit_find();
+                    }
+                }
+                return;
+            }
             if let Some(n) = self.pl.row_at(&self.playlist_layout(), len, x, y) {
                 let plain = !double && !self.mods.shift_key() && !self.mods.control_key();
                 // A press on one of several picked rows keeps them all, so they can be carried together;
@@ -783,6 +930,7 @@ impl ShellWindow {
                     event_loop.exit();
                 }
                 UiReq::Panel(kind) => self.open_panel(event_loop, kind),
+                UiReq::Find => self.open_find(),
                 UiReq::Minimize => {
                     if let Some(window) = &self.window {
                         window.set_minimized(true);
@@ -858,11 +1006,10 @@ impl ShellWindow {
         }
         // The dialogs follow what the model does: the playing track, a scan.
         let list_changed = std::mem::replace(&mut self.pl_seen, self.model.pl_dirty) != self.model.pl_dirty;
+        if list_changed {
+            self.refind_playlist();
+        }
         for p in &mut self.panels {
-            if list_changed {
-                p.panel.playlist_changed(&self.model);
-                p.render(&mut self.font);
-            }
             if p.panel.refresh(&self.model) {
                 p.render(&mut self.font);
             }
@@ -1117,6 +1264,10 @@ impl ApplicationHandler<AppEvent> for ShellWindow {
                         self.redraw();
                     }
                     return;
+                }
+                // An open search bar takes the keys.
+                if self.find.is_some() {
+                    return self.find_key(event_loop, &event);
                 }
                 // While the filter is being typed, the keys go into it.
                 if self.model.library.tree.filtering {

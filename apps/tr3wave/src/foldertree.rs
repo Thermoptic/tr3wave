@@ -236,6 +236,8 @@ pub struct FolderTree {
     /// whether keys are going into it now.
     pub filter: String,
     pub filtering: bool,
+    /// What the search bar (J) under the left list has typed: only the folders with all its words are shown.
+    left_filter: String,
     /// The folder on screen could not be read.
     unreadable: bool,
     /// Names are written without their extension.
@@ -485,7 +487,59 @@ impl FolderTree {
                 self.push_subs(&mut rows, path, i, 1);
             }
         }
+        if !self.left_filter.is_empty() {
+            rows.retain(|r| {
+                let name = match r {
+                    LeftRow::Item(i) => self.items[*i].label(),
+                    LeftRow::Sub { path, .. } => label(path),
+                };
+                crate::find::words_match(&name, &self.left_filter)
+            });
+        }
         rows
+    }
+
+    /// The search bar under the left list: shows only the folders that match, and the right list follows the
+    /// first of them. Empty shows all again.
+    pub fn set_left_filter(&mut self, text: &str) {
+        self.left_filter = text.to_string();
+        self.scroll[0] = 0;
+        if !text.is_empty() {
+            if let Some(first) = self.left_rows().into_iter().next() {
+                self.select_row(&first);
+            }
+        }
+    }
+
+    /// The search bar under the right list: shows only the rows that match, and marks the first file or folder.
+    pub fn set_find_filter(&mut self, text: &str) {
+        self.set_filter(text.to_string());
+        if let Some(n) = self.entries.iter().position(|e| !e.up) {
+            self.select_only(n);
+        }
+        self.focus = Some(List::Tracks);
+    }
+
+    /// The path of the row marked in the right list, when one is.
+    pub fn marked_path(&self) -> Option<String> {
+        self.entries.get(self.cursor).filter(|_| self.selected.get(self.cursor) == Some(&true)).map(|e| e.path.clone())
+    }
+
+    /// Marks the row of the right list that is `path`, and scrolls to it. Nothing is opened or played.
+    pub fn mark_path(&mut self, path: &str) {
+        if let Some(n) = self.entries.iter().position(|e| e.path == path) {
+            self.jump_to(n);
+        }
+    }
+
+    /// Gives the keys to the left list (true) or the right one.
+    pub fn focus_left(&mut self, left: bool) {
+        self.focus = Some(if left { List::Views } else { List::Tracks });
+    }
+
+    /// Whether the left list has the keys.
+    pub fn left_has_focus(&self) -> bool {
+        self.focus == Some(List::Views)
     }
 
     fn push_subs(&self, rows: &mut Vec<LeftRow>, path: &str, root: usize, depth: usize) {
@@ -922,6 +976,7 @@ impl FolderTree {
     // --- mouse ----------------------------------------------------------------
     /// The rows of the right list that the jump window searches: the place
     /// of each in the list, and how it is written (a folder in brackets).
+    #[cfg(test)]
     pub fn jump_rows(&self) -> Vec<(usize, String)> {
         self.entries
             .iter()
@@ -1825,5 +1880,31 @@ y.ogg
         let text = date_text(at);
         assert_eq!(text.len(), 16, "{text}");
         assert!(text.starts_with("2023-11-1"), "{text}");
+    }
+
+    #[test]
+    fn the_search_bars_show_only_what_matches_and_the_pick_can_be_found_again() {
+        let (root, mut t) = music("find");
+        assert_eq!(t.entries.len(), 3, "Albums, a and Z");
+        // The right list: only the matches, the first marked.
+        t.set_find_filter("z");
+        assert_eq!(names(&t), ["Z"]);
+        let path = t.marked_path().expect("the first match is marked");
+        assert!(path.to_lowercase().ends_with("z.mp3"));
+        // Closing it brings the rest back, and the pick can be marked again.
+        t.set_filter(String::new());
+        assert_eq!(t.entries.len(), 3);
+        assert_eq!(t.marked_path(), None, "the list is read again, nothing is marked");
+        t.mark_path(&path);
+        assert_eq!(t.marked_path(), Some(path));
+        // The left list: the folders that match.
+        assert_eq!(t.left_rows().len(), 1);
+        t.set_left_filter("nothing like it");
+        assert!(t.left_rows().is_empty());
+        t.set_left_filter("FOLDERTREE find");
+        assert_eq!(t.left_rows().len(), 1, "every word, in any case");
+        t.set_left_filter("");
+        assert_eq!(t.left_rows().len(), 1);
+        let _ = std::fs::remove_dir_all(root);
     }
 }
