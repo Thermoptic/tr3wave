@@ -129,6 +129,9 @@ const HEART: i32 = 32;
 const TITLE_LEFT: i32 = 75;
 /// How far the seek bar is moved right of the middle; the time before it stays.
 const SEEK_SHIFT: i32 = 5;
+/// The volume slider: how long, and how far in from the bar's right edge.
+const VOLUME_W: i32 = 117;
+const VOLUME_RIGHT: i32 = 23;
 
 impl BarLayout {
     pub fn new(bar: Rect) -> BarLayout {
@@ -151,8 +154,8 @@ impl BarLayout {
         let seek = Rect::new(cx - sw / 2 + SEEK_SHIFT, bar.y + 50, sw, 12);
         let elapsed = Rect::new(seek.x - SEEK_SHIFT - 44, bar.y + 49, 38, 14);
         let total = Rect::new(seek.x + sw + 8, bar.y + 49, 44, 14);
-        // The volume at the right edge.
-        let volume = Rect::new(bar.x + bar.w - 14 - 90, bar.y + 29, 90, 12);
+        // The volume near the right edge.
+        let volume = Rect::new(bar.x + bar.w - VOLUME_RIGHT - VOLUME_W, bar.y + 29, VOLUME_W, 12);
         let volume_icon = Rect::new(volume.x - 26, bar.y + 26, 18, 18);
         // The title takes what is left of the left side.
         let heart = Rect::new(bar.x + 22, bar.y + (BAR_H - HEART) / 2, HEART, HEART);
@@ -248,9 +251,9 @@ pub fn draw(frame: &mut Bitmap, font: &mut Font, icons: &Icons, pct: i32, bar: R
         pen.text(l.title.x, l.title.y + 10, "Nothing playing", DIM(), l.title.x, l.title.w);
     } else {
         let title = pen.fit(&v.title, l.title.w);
-        pen.text(l.title.x, l.title.y + 2, &title, TEXT(), l.title.x, l.title.w);
+        pen.text(l.title.x, l.title.y + 3, &title, TEXT(), l.title.x, l.title.w);
         let detail = pen.fit(&v.detail, l.title.w);
-        pen.text(l.title.x, l.title.y + 17, &detail, DIM(), l.title.x, l.title.w);
+        pen.text(l.title.x, l.title.y + 21, &detail, DIM(), l.title.x, l.title.w);
     }
     let elapsed = format_duration_ms(shown_ms);
     let w = pen.width(&elapsed);

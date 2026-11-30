@@ -6,6 +6,10 @@ All notable changes to tr3wave are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **PLAYERWIN fine-tuning**: the name of the track sits one pixel lower and the folder line below it four pixels lower, the volume slider is longer (117 pixels) and further from the right edge (23 pixels), and the triangle in the play button is one pixel further right.
+
 ### Added
 
 - **Random order** in Copy playlist to device, as a third choice beside *Keep filenames* and *Playlist order*: the files are shuffled first and then numbered `001_`, `002_` … in the new order, for a player (a shuffle iPod, say) whose order should not follow the playlist. The preview shows the order that will be used; picking Random order again deals a new one. The setting `copy_numbered` is now `copy_naming` (0 keep, 1 playlist order, 2 random order).

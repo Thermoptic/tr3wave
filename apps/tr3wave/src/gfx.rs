@@ -176,7 +176,7 @@ impl Icon {
         const PREV: &str = r#"<rect x="5.5" y="5" width="2.6" height="14" rx="1.1"/><path d="M19 6.2v11.6a.8.8 0 0 1-1.25.66L9.6 12.66a.8.8 0 0 1 0-1.32l8.15-5.8A.8.8 0 0 1 19 6.2z"/>"#;
         let body = match self {
             // Moved two pixels left: a triangle looks centred when its weight, not its box, is in the middle.
-            Icon::Play => r#"<path transform="translate(-2 0)" d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.4-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6z"/>"#.to_string(),
+            Icon::Play => r#"<path transform="translate(-1 0)" d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.4-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6z"/>"#.to_string(),
             Icon::Pause => r#"<rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/>"#.to_string(),
             Icon::Stop => r#"<rect x="6" y="6" width="12" height="12" rx="2"/>"#.to_string(),
             Icon::Prev => PREV.to_string(),
