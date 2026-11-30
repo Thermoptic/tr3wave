@@ -272,23 +272,21 @@ pub(crate) fn button(form: &mut Form<Act>, x: i32, y: i32, label: &str, action: 
     form.add(Rect::new(x, y, BUTTON.0, BUTTON.1), Widget::Button { label: label.into(), action, default });
 }
 
-/// The look of the search dialogs (Jump to file, the same in the library, History): a title and a line under it,
-/// a search field, a list, and the two buttons, with margins of 28 as in Preferences. Returns the form and the
-/// numbers of the search field and the list.
+/// The look of the search dialogs (Jump to file, the same in the library, History): a title, a search field,
+/// a list and the two buttons, close together with margins of 16. `hint` says what Enter does. Returns the form
+/// and the numbers of the search field and the list.
 pub(crate) fn search_form(title: &str, hint: &str, width: i32, rows: i32, go: &str) -> (Form<Act>, usize, usize) {
-    let pad = 28;
+    let pad = 16;
     let inner = width - 2 * pad;
     let list_h = 4 + rows * ROW_H;
-    let by = 138 + list_h + 18;
-    let mut form = Form::new(width, by + 38 + pad);
-    form.add(Rect::new(pad, 26, inner, 24), Widget::Heading { text: title.into() });
-    form.add(Rect::new(pad, 54, inner, 20), Widget::Label { text: hint.into(), dim: true });
-    let search = form.add(Rect::new(pad, 88, inner, 38), Widget::Input { text: String::new(), cursor: 0 });
-    let list = form.add(Rect::new(pad, 138, inner, list_h), Widget::List { rows: vec![], selected: None, scroll: 0 });
-    let close =
-        form.add(Rect::new(width - pad - 96, by, 96, 38), Widget::Button { label: "Close".into(), action: Act::Close, default: false });
-    let _ = close;
-    form.add(Rect::new(width - pad - 96 - 10 - 120, by, 120, 38), Widget::Button { label: go.into(), action: Act::Ok, default: true });
+    let by = 78 + list_h + 10;
+    let mut form = Form::new(width, by + 30 + pad);
+    form.add(Rect::new(pad, 14, 150, 22), Widget::Heading { text: title.into() });
+    form.add(Rect::new(pad + 150, 16, inner - 150, 20), Widget::Label { text: hint.into(), dim: true });
+    let search = form.add(Rect::new(pad, 42, inner, 30), Widget::Input { text: String::new(), cursor: 0 });
+    let list = form.add(Rect::new(pad, 78, inner, list_h), Widget::List { rows: vec![], selected: None, scroll: 0 });
+    form.add(Rect::new(width - pad - 84, by, 84, 30), Widget::Button { label: "Close".into(), action: Act::Close, default: false });
+    form.add(Rect::new(width - pad - 84 - 8 - 96, by, 96, 30), Widget::Button { label: go.into(), action: Act::Ok, default: true });
     (form, search, list)
 }
 
@@ -319,7 +317,7 @@ pub struct JumpToFile {
 
 impl JumpToFile {
     fn new(model: &Model) -> JumpToFile {
-        let (form, search, list) = search_form("Jump to file", "Type part of a title. Enter plays it.", 520, 13, "Jump");
+        let (form, search, list) = search_form("Jump to file", "Enter plays it", 440, 12, "Jump");
         let mut p = JumpToFile { form, search, list, shown: vec![] };
         p.refilter(model);
         p
@@ -369,8 +367,8 @@ pub struct LibraryJump {
 
 impl LibraryJump {
     fn new(model: &Model) -> LibraryJump {
-        let hint = "Type part of a name. Enter marks it in the list.";
-        let (form, search, list) = search_form("Jump to file", hint, 520, 13, "Jump");
+        let hint = "Enter marks it in the list";
+        let (form, search, list) = search_form("Jump to file", hint, 440, 12, "Jump");
         let mut p = LibraryJump { form, search, list, shown: vec![] };
         p.refilter(model);
         p

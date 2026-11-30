@@ -22,7 +22,7 @@ pub struct HistoryPanel {
 
 impl HistoryPanel {
     pub fn new(model: &Model) -> HistoryPanel {
-        let (form, search, list) = search_form("History", "What you played lately, newest first. Enter plays it again.", 600, 13, "Play");
+        let (form, search, list) = search_form("History", "Newest first. Enter plays it again", 520, 14, "Play");
         let mut p = HistoryPanel { form, search, list, shown: vec![], newest: None };
         p.refilter(model);
         p
