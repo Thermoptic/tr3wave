@@ -250,8 +250,15 @@ impl ShellWindow {
         if self.focus == Focus::Playlist {
             self.focus = Focus::Library;
             self.model.library.tree.focus_left(false);
+            // The row marked last is still the one; with none, the top one.
+            self.model.library.tree.mark_first_if_none();
         } else {
             self.focus = Focus::Playlist;
+            if !self.model.playlist.is_empty() && self.model.playlist.selected_indices().is_empty() {
+                self.model.playlist.select_only(0);
+                self.model.playlist.cursor = 0;
+                self.pl.anchor = 0;
+            }
         }
         self.redraw();
     }

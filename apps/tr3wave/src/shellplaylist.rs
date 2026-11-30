@@ -347,6 +347,7 @@ pub fn draw(
     view: &PlView,
     playing: bool,
     drop_at: Option<usize>,
+    active: bool,
 ) {
     let l = PlLayout::new(panel);
     let page = l.page();
@@ -383,7 +384,7 @@ pub fn draw(
         let row = Rect::new(l.rows.x, l.rows.y + k as i32 * ROW_H_PLAYLIST, l.rows.w, ROW_H_PLAYLIST);
         let pill = on_screen(pct, Rect::new(row.x, row.y + 1, row.w, row.h - 2));
         // While searching, the tint marks the pick; else the rows selected.
-        let marked = if view.find.is_some() { view.find_target() == Some(n) } else { e.selected };
+        let marked = if view.find.is_some() { view.find_target() == Some(n) } else { e.selected && active };
         if marked {
             // A soft tint, no edge.
             gfx::fill_round(frame, pill.x, pill.y, pill.w, pill.h, screen(pct, RADIUS_BUTTON), ACCENT_SOFT());
@@ -495,7 +496,7 @@ mod tests {
         let mut draw_it = |sort| {
             let mut f = Bitmap::new(560, 400, PANEL());
             let view = PlView { sort, ..PlView::default() };
-            draw(&mut f, &mut font, &icons, 100, panel, &pl, &view, false, None);
+            draw(&mut f, &mut font, &icons, 100, panel, &pl, &view, false, None, true);
             f
         };
         let plain = draw_it(None);

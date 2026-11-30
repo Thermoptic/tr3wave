@@ -532,6 +532,16 @@ impl FolderTree {
         }
     }
 
+    /// Marks the first file or folder of the right list when none is marked, so that the keys
+    /// have a row to start from.
+    pub fn mark_first_if_none(&mut self) {
+        if !self.selected.iter().any(|&s| s) {
+            if let Some(n) = self.entries.iter().position(|e| !e.up) {
+                self.select_only(n);
+            }
+        }
+    }
+
     /// Gives the keys to the left list (true) or the right one.
     pub fn focus_left(&mut self, left: bool) {
         self.focus = Some(if left { List::Views } else { List::Tracks });

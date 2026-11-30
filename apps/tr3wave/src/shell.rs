@@ -377,8 +377,7 @@ pub struct Content<'a> {
     pub pl_view: &'a PlView,
     /// The track of the playlist is playing (not paused or stopped).
     pub is_playing: bool,
-    /// Which column has the keyboard.
-    #[allow(dead_code)] // no part draws a different look for focus now; the selection is a tint either way
+    /// Which column has the keyboard: only that column shows its selected rows.
     pub focus: Focus,
     /// The playlist row that tracks carried over it would go in front of.
     pub drop_at: Option<usize>,
@@ -534,8 +533,19 @@ pub fn render(w: i32, h: i32, pct: i32, font: &mut Font, icons: &Icons, c: &Cont
     crate::pen::set_size(player_px);
     shellbar::draw(&mut frame, font, icons, pct, l.bar, c.bar, c.seeking);
     crate::pen::set_size(window_px);
-    c.tree.draw_shell(&mut frame, font, icons, pct, l.tree_place(), c.playing);
-    shellplaylist::draw(&mut frame, font, icons, pct, l.playlist_panel(), c.playlist, c.pl_view, c.is_playing, c.drop_at);
+    c.tree.draw_shell(&mut frame, font, icons, pct, l.tree_place(), c.playing, c.focus == Focus::Library);
+    shellplaylist::draw(
+        &mut frame,
+        font,
+        icons,
+        pct,
+        l.playlist_panel(),
+        c.playlist,
+        c.pl_view,
+        c.is_playing,
+        c.drop_at,
+        c.focus == Focus::Playlist,
+    );
     if let (Some(f), Some(bar), Some(button)) = (c.find, l.find_bar(), l.find_button()) {
         draw_find(&mut frame, font, pct, bar, button, f);
     }
@@ -893,6 +903,26 @@ mod tests {
         assert!(light_mode > 10 && dark_mode > 10 && windowed > 10, "all of them are drawn");
         assert_ne!(light_mode, dark_mode, "the moon and the sun are different pictures");
         assert_ne!(windowed, full_screen, "and so are the way in and the way back");
+    }
+
+    #[test]
+    fn only_the_column_with_the_keys_shows_its_selected_rows() {
+        let mut pl = Playlist::new();
+        for i in 0..3 {
+            pl.push(tr3wave_core::playlist::Entry::new(format!("/m/{i}.mp3")));
+        }
+        pl.select_only(1);
+        let (tree, view, bar) = (FolderTree::default(), PlView::default(), BarView::idle());
+        let mut font = Font::load("Segoe UI");
+        let l = Layout::new(MIN_SIZE.0, MIN_SIZE.1);
+        let rows = shellplaylist::PlLayout::new(l.playlist_panel()).rows;
+        let (x, y) = (rows.x + rows.w - 4, rows.y + ROW_H_PLAYLIST + ROW_H_PLAYLIST / 2);
+        let mut tint = |focus| {
+            let content = Content { focus, ..Content::new(&bar, &tree, &pl, &view) };
+            render(MIN_SIZE.0, MIN_SIZE.1, 100, &mut font, &Icons::new(), &content).get(x, y)
+        };
+        assert_eq!(tint(Focus::Playlist), Some(ACCENT_SOFT()), "shown when the playlist has the keys");
+        assert_ne!(tint(Focus::Library), Some(ACCENT_SOFT()), "kept but not shown when the other column has them");
     }
 
     #[test]

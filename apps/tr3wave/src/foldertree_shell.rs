@@ -64,7 +64,7 @@ impl FolderTree {
 
     /// Draws both lists into the frame, in the places `at.panes` gives.
     #[allow(clippy::too_many_arguments)]
-    pub fn draw_shell(&self, frame: &mut Bitmap, font: &mut Font, icons: &Icons, pct: i32, at: Place, playing: Option<&str>) {
+    pub fn draw_shell(&self, frame: &mut Bitmap, font: &mut Font, icons: &Icons, pct: i32, at: Place, playing: Option<&str>, active: bool) {
         let p = Parts::new(at, false);
         let mut texts: Vec<Text> = Vec::new();
         let text_y = |row: Rect| row.y + (row.h - crate::pen::size()) / 2 - 1;
@@ -160,7 +160,8 @@ impl FolderTree {
         for n in scroll..self.entries.len().min(scroll + page) {
             let e = &self.entries[n];
             let row = rect(t.rows.x, t.rows.y + (n - scroll) as i32 * p.row_h, t.rows.w, p.row_h);
-            if self.selected[n] {
+            // The column that has not the keys keeps its mark but does not show it.
+            if self.selected[n] && active {
                 let s = on_screen(pct, rect(row.x, row.y + 1, row.w, row.h - 2));
                 // A soft tint, no edge.
                 gfx::fill_round(frame, s.x, s.y, s.w, s.h, screen(pct, RADIUS_BUTTON), ACCENT_SOFT());
