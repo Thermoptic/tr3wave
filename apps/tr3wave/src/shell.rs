@@ -896,6 +896,29 @@ mod tests {
     }
 
     #[test]
+    fn the_tr3wave_theme_paints_every_accent_shape_in_a_gradient() {
+        let mut b = Bitmap::new(60, 20, 0xffffff);
+        crate::theme::set("tr3wave");
+        crate::gfx::fill_round(&mut b, 0, 0, 60, 20, 4, ACCENT());
+        let (left, right) = (b.get(6, 10).unwrap(), b.get(53, 10).unwrap());
+        assert_ne!(left, right, "from orange to pink across the shape");
+        assert!(left >> 16 & 0xff > 0xf5, "the orange end is nearly full red");
+        assert!(left >> 8 & 0xff > right >> 8 & 0xff, "and more green than the pink end");
+        crate::theme::set("Ember");
+        crate::gfx::fill_round(&mut b, 0, 0, 60, 20, 4, ACCENT());
+        assert_eq!(b.get(6, 10), b.get(53, 10), "a theme without a gradient stays one colour");
+
+        crate::theme::set("tr3wave");
+        let (tree, pl, view) = (FolderTree::default(), Playlist::new(), PlView::default());
+        let bar = BarView::sample();
+        let mut font = Font::load("Segoe UI");
+        let frame = render(MIN_SIZE.0, MIN_SIZE.1, 100, &mut font, &Icons::new(), &Content::new(&bar, &tree, &pl, &view));
+        crate::theme::set("Ember");
+        #[cfg(windows)]
+        crate::gfx::tests::check("shell-tr3wave.png", &frame);
+    }
+
+    #[test]
     fn the_borders_between_the_columns_can_be_found_and_dragged() {
         let l = Layout::new(1100, 700);
         let (x, y) = (l.tree.x + l.tree.w + GAP / 2, l.tree.y + 100);

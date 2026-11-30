@@ -37,13 +37,16 @@ pub struct Palette {
     pub scroll: u32,
     /// The unfilled part of a slider.
     pub track: u32,
+    /// A theme whose accent is a gradient (from, to) rather than one colour: every filled shape
+    /// and outline in the accent is drawn with it. `accent` stays for text, which is one colour.
+    pub gradient: Option<(u32, u32)>,
 }
 
 #[rustfmt::skip]
 const fn pal(name: &'static str, c: [u32; 14]) -> Palette {
     Palette {
         name, window: c[0], panel: c[1], border: c[2], text: c[3], dim: c[4], accent: c[5], accent_dark: c[6],
-        accent_soft: c[7], picked: c[8], on_dark: c[9], button: c[10], hover: c[11], scroll: c[12], track: c[13],
+        accent_soft: c[7], picked: c[8], on_dark: c[9], button: c[10], hover: c[11], scroll: c[12], track: c[13], gradient: None,
     }
 }
 
@@ -68,7 +71,10 @@ pub const THEMES: [Palette; 17] = [
     pal("Grey",     [0xdcdcdc, 0xececec, 0xc4c4c4, 0x222222, 0x666666, 0x555555, 0x3a3a3a, 0xcfcfcf, 0x333333, 0xffffff, 0xcdcdcd, 0xe2e2e2, 0xb4b4b4, 0xc4c4c4]),
     pal("Nord",     [0x2e3440, 0x3b4252, 0x4c566a, 0xeceff4, 0x9aa5b8, 0x5e81ac, 0x4c6b92, 0x4a5a74, 0x262b36, 0xffffff, 0x434c5e, 0x404859, 0x5b667b, 0x4c566a]),
     // The logo's record: a warm ground, the accent between its coral (#ff5a5f) and its pink (#f50057).
-    pal("tr3wave",  [0xf8eff0, 0xfffcfc, 0xf0dfe2, 0x2e2023, 0x94797f, 0xf74866, 0xd92f52, 0xffe1e6, 0x2a1a1e, 0xffffff, 0xf4e6e8, 0xf9eeef, 0xe4cfd3, 0xf0dfe2]),
+    Palette {
+        gradient: Some((0xff8a50, 0xf50057)),
+        ..pal("tr3wave",  [0xf8eff0, 0xfffcfc, 0xf0dfe2, 0x2e2023, 0x94797f, 0xf74866, 0xd92f52, 0xffe1e6, 0x2a1a1e, 0xffffff, 0xf4e6e8, 0xf9eeef, 0xe4cfd3, 0xf0dfe2])
+    },
 ];
 
 impl Palette {
@@ -110,6 +116,21 @@ pub fn index_of(name: &str) -> usize {
 /// Draws in the theme called `name` from now on.
 pub fn set(name: &str) {
     CURRENT.set(index_of(name));
+}
+
+/// How `color` is to be painted: the gradient of the theme when it is the accent (or the accent
+/// pressed, a little darker), else `None`.
+pub fn gradient_for(color: u32) -> Option<(u32, u32)> {
+    let p = current();
+    let (from, to) = p.gradient?;
+    if color == p.accent {
+        Some((from, to))
+    } else if color == p.accent_dark {
+        let dark = |c: u32| tr3wave_draw::bitmap::mix(c, 0x000000, 0.14);
+        Some((dark(from), dark(to)))
+    } else {
+        None
+    }
 }
 
 /// The theme in use.

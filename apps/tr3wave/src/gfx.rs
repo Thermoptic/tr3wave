@@ -5,6 +5,7 @@
 //! `theme.rs` themselves. Edges are smoothed by coverage, so the same code is
 //! sharp at ×1 and at ×2.
 
+use crate::theme::gradient_for;
 use tr3wave_draw::bitmap::mix;
 use tr3wave_draw::svg::Svgs;
 use tr3wave_draw::{Bitmap, Rect};
@@ -32,13 +33,26 @@ fn blend(b: &mut Bitmap, x: i32, y: i32, color: u32, alpha: f32) {
     }
 }
 
+/// The colour of the pixel `(x, y)` of a `w` x `h` shape: `color`, or its place in the gradient of
+/// the theme, running from the left across to the right with a slant downwards.
+fn shade(grad: Option<(u32, u32)>, color: u32, x: i32, y: i32, w: i32, h: i32) -> u32 {
+    match grad {
+        Some((from, to)) => {
+            let t = (x as f32 + 0.5) / w.max(1) as f32 * 0.75 + (y as f32 + 0.5) / h.max(1) as f32 * 0.25;
+            mix(from, to, t.clamp(0.0, 1.0))
+        }
+        None => color,
+    }
+}
+
 /// A filled rectangle with rounded corners.
 pub fn fill_round(b: &mut Bitmap, x: i32, y: i32, w: i32, h: i32, r: i32, color: u32) {
     let r = r.min(w / 2).min(h / 2).max(0);
+    let grad = gradient_for(color);
     for yy in 0..h {
         for xx in 0..w {
             let corner = (xx < r || xx >= w - r) && (yy < r || yy >= h - r);
-            blend(b, x + xx, y + yy, color, if corner { coverage(xx, yy, w, h, r) } else { 1.0 });
+            blend(b, x + xx, y + yy, shade(grad, color, xx, yy, w, h), if corner { coverage(xx, yy, w, h, r) } else { 1.0 });
         }
     }
 }
@@ -49,6 +63,7 @@ pub fn stroke_round(b: &mut Bitmap, x: i32, y: i32, w: i32, h: i32, r: i32, t: i
     // Beyond the corners the outline is only the outermost `t` pixels; in a
     // corner it runs along the arc, which leaves those rows and columns.
     let r = r.min(w / 2).min(h / 2).max(0);
+    let grad = gradient_for(color);
     for yy in 0..h {
         let edge_row = yy < t || yy >= h - t;
         let corner_row = yy < r || yy >= h - r;
@@ -59,7 +74,7 @@ pub fn stroke_round(b: &mut Bitmap, x: i32, y: i32, w: i32, h: i32, r: i32, t: i
             }
             let outer = coverage(xx, yy, w, h, r);
             let inner = coverage(xx - t, yy - t, w - 2 * t, h - 2 * t, r - t);
-            blend(b, x + xx, y + yy, color, (outer - inner).max(0.0));
+            blend(b, x + xx, y + yy, shade(grad, color, xx, yy, w, h), (outer - inner).max(0.0));
         }
     }
 }
@@ -243,10 +258,11 @@ impl Icons {
     pub fn draw(&self, b: &mut Bitmap, icon: Icon, x: i32, y: i32, size: i32, color: u32) {
         let Some(&(_, id)) = self.ids.iter().find(|(i, _)| *i == icon) else { return };
         let Some(mask) = self.svgs.raster(id, Rect { x: 0, y: 0, w: 24, h: 24 }, size, size) else { return };
+        let grad = gradient_for(color);
         for yy in 0..mask.h {
             for xx in 0..mask.w {
                 let alpha = (mask.px[(yy * mask.w + xx) as usize] >> 24) as f32 / 255.0;
-                blend(b, x + xx, y + yy, color, alpha);
+                blend(b, x + xx, y + yy, shade(grad, color, xx, yy, mask.w, mask.h), alpha);
             }
         }
     }

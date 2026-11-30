@@ -8,8 +8,9 @@ All notable changes to tr3wave are documented here. The format follows
 
 ### Added
 
-- A theme called **tr3wave**: a warm light ground with the accent taken from the logo, between
-  its coral and its pink.
+- A theme called **tr3wave**: a warm light ground whose accent is a gradient from orange to pink,
+  as in the logo. Buttons, the play disc, the seek bar, switches and icons in the accent are all
+  painted with it (text in the accent stays one colour).
 
 ### Changed
 
