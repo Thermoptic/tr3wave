@@ -280,7 +280,6 @@ pub fn draw(
     pl: &Playlist,
     view: &PlView,
     playing: bool,
-    active: bool,
     drop_at: Option<usize>,
 ) {
     let l = PlLayout::new(panel);
@@ -316,10 +315,8 @@ pub fn draw(
         let row = Rect::new(l.rows.x, l.rows.y + k as i32 * ROW_H_PLAYLIST, l.rows.w, ROW_H_PLAYLIST);
         let pill = on_screen(pct, Rect::new(row.x, row.y + 1, row.w, row.h - 2));
         if e.selected {
+            // A soft tint, no edge.
             gfx::fill_round(frame, pill.x, pill.y, pill.w, pill.h, screen(pct, RADIUS_BUTTON), ACCENT_SOFT());
-            if n == pl.cursor && active {
-                gfx::stroke_round(frame, pill.x, pill.y, pill.w, pill.h, screen(pct, RADIUS_BUTTON), screen(pct, 1).max(1), ACCENT());
-            }
         }
         let now = pl.current() == Some(n);
         let ink = if now { ACCENT() } else { TEXT() };
@@ -427,7 +424,7 @@ mod tests {
         let mut draw_it = |sort| {
             let mut f = Bitmap::new(560, 400, PANEL());
             let view = PlView { sort, ..PlView::default() };
-            draw(&mut f, &mut font, &icons, 100, panel, &pl, &view, false, true, None);
+            draw(&mut f, &mut font, &icons, 100, panel, &pl, &view, false, None);
             f
         };
         let plain = draw_it(None);

@@ -8,6 +8,7 @@ All notable changes to tr3wave are documented here. The format follows
 
 ### Changed
 
+- **Selected rows are a soft tint with no edge** in FOLDERWIN and PLAYLISTWIN: the thin accent outline round the row the keyboard is on is gone. The rows keep their round corners.
 - **PLAYERWIN fine-tuning**: the name of the track sits one pixel lower and the folder line below it four pixels lower, the volume slider is longer (117 pixels) and further from the right edge (23 pixels), and the triangle in the play button is one pixel further right.
 
 ### Added

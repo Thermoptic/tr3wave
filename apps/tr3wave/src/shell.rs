@@ -339,6 +339,7 @@ pub struct Content<'a> {
     /// The track of the playlist is playing (not paused or stopped).
     pub is_playing: bool,
     /// Which column has the keyboard.
+    #[allow(dead_code)] // no part draws a different look for focus now; the selection is a tint either way
     pub focus: Focus,
     /// The playlist row that tracks carried over it would go in front of.
     pub drop_at: Option<usize>,
@@ -491,19 +492,8 @@ pub fn render(w: i32, h: i32, pct: i32, font: &mut Font, icons: &Icons, c: &Cont
     crate::pen::set_size(player_px);
     shellbar::draw(&mut frame, font, icons, pct, l.bar, c.bar, c.seeking);
     crate::pen::set_size(window_px);
-    c.tree.draw_shell(&mut frame, font, icons, pct, l.tree_place(), c.focus == Focus::Library, c.playing);
-    shellplaylist::draw(
-        &mut frame,
-        font,
-        icons,
-        pct,
-        l.playlist,
-        c.playlist,
-        c.pl_view,
-        c.is_playing,
-        c.focus == Focus::Playlist,
-        c.drop_at,
-    );
+    c.tree.draw_shell(&mut frame, font, icons, pct, l.tree_place(), c.playing);
+    shellplaylist::draw(&mut frame, font, icons, pct, l.playlist, c.playlist, c.pl_view, c.is_playing, c.drop_at);
 
     // Menu bar: the names, side by side; the one whose menu is open is lit.
     let titles = shellmenu::bar_titles(font, pct, l.menu);
