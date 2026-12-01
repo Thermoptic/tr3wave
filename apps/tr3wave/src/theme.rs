@@ -52,12 +52,25 @@ const fn pal(name: &'static str, c: [u32; 14]) -> Palette {
 
 /// The themes to choose from under Preferences > Interface. The first is the default.
 #[rustfmt::skip]
-pub const THEMES: [Palette; 17] = [
+pub const THEMES: [Palette; 20] = [
     //                window    panel     border    text      dim       accent    accent_dk soft      picked    on_dark   button    hover     scroll    track
     // The logo's record: a warm ground, the accent between its coral (#ff5a5f) and its pink (#f50057).
     Palette {
         gradient: Some((0xff8a50, 0xf50057)),
         ..pal("tr3wave",  [0xf8eff0, 0xfffcfc, 0xf0dfe2, 0x2e2023, 0x94797f, 0xf74866, 0xd92f52, 0xffe1e6, 0x2a1a1e, 0xffffff, 0xf4e6e8, 0xf9eeef, 0xe4cfd3, 0xf0dfe2])
+    },
+    // Base16 schemes (tinted-theming), the gradient running from base09 to base0E.
+    Palette {
+        gradient: Some((0xffb86c, 0xff79c6)),
+        ..pal("tr3wave Dracula", [0x21222c, 0x282a36, 0x44475a, 0xf8f8f2, 0x9ea8c7, 0xff79c6, 0xd666a6, 0x573b56, 0xbd93f9, 0x282a36, 0x353746, 0x2f313f, 0x6272a4, 0x44475a])
+    },
+    Palette {
+        gradient: Some((0xef9f76, 0xca9ee6)),
+        ..pal("tr3wave Frappe", [0x292c3c, 0x303446, 0x414559, 0xc6d0f5, 0x838ba7, 0xdc9fab, 0xb98690, 0x564c5c, 0x8caaee, 0x303446, 0x383c4f, 0x34384b, 0x626880, 0x414559])
+    },
+    Palette {
+        gradient: Some((0xfe640b, 0x8839ef)),
+        ..pal("tr3wave Latte", [0xe6e9ef, 0xeff1f5, 0xccd0da, 0x41445a, 0x7c7f93, 0xc34e7d, 0xa44269, 0xe5cddb, 0x4c4f69, 0xffffff, 0xdfe2e9, 0xe6e9ee, 0xacb0be, 0xccd0da])
     },
     pal("Ember",    [0xf6f0ec, 0xfffdfc, 0xe8e0db, 0x2a2522, 0x8d847e, 0xe8532b, 0xc9421e, 0xfde8e1, 0x211d1b, 0xffffff, 0xf1e9e4, 0xf5eeea, 0xdcd3cd, 0xe8e0db]),
     pal("Ocean",    [0xeef3f8, 0xfcfdff, 0xdde6ef, 0x1f2933, 0x7a8794, 0x1f7ae0, 0x1862b8, 0xdfeeff, 0x17212b, 0xffffff, 0xe6eef6, 0xeef4fa, 0xcdd9e5, 0xdde6ef]),
@@ -103,7 +116,8 @@ thread_local! {
     ///
     /// The tests draw in Ember, a theme of single colours, so that their pictures and colour
     /// checks do not depend on which theme is the default of the program.
-    static CURRENT: std::cell::Cell<usize> = const { std::cell::Cell::new(if cfg!(test) { 1 } else { 0 }) };
+    #[allow(clippy::missing_const_for_thread_local)]
+    static CURRENT: std::cell::Cell<usize> = std::cell::Cell::new(if cfg!(test) { index_of("Ember") } else { 0 });
 }
 
 /// The names of the themes, in the order they are offered.
@@ -229,13 +243,13 @@ mod tests {
     }
 
     #[test]
-    fn there_are_seventeen_themes_with_names_of_their_own() {
+    fn there_are_twenty_themes_with_names_of_their_own() {
         let names = names();
-        assert_eq!(names.len(), 17);
+        assert_eq!(names.len(), 20);
         let mut sorted = names.clone();
         sorted.sort();
         sorted.dedup();
-        assert_eq!(sorted.len(), 17, "no name twice");
+        assert_eq!(sorted.len(), 20, "no name twice");
         assert_eq!(names[0], "tr3wave", "the first is the default");
         assert!(
             ["Clean", "Graphite", "Grey"].iter().all(|n| names.contains(n) && !is_dark(n)),
@@ -259,9 +273,9 @@ mod tests {
     }
 
     #[test]
-    fn four_themes_are_dark_and_the_opposite_of_one_kind_is_always_the_other() {
+    fn six_themes_are_dark_and_the_opposite_of_one_kind_is_always_the_other() {
         let dark: Vec<&str> = THEMES.iter().filter(|t| t.is_dark()).map(|t| t.name).collect();
-        assert_eq!(dark, ["Midnight", "Charcoal", "Terminal", "Nord"]);
+        assert_eq!(dark, ["tr3wave Dracula", "tr3wave Frappe", "Midnight", "Charcoal", "Terminal", "Nord"]);
         for t in THEMES {
             for roll in 0..14 {
                 let other = opposite(t.name, roll);
@@ -269,12 +283,12 @@ mod tests {
             }
         }
         let all: std::collections::HashSet<_> = (0..13).map(|r| opposite("Ember", r)).collect();
-        assert_eq!(all.len(), 4, "every dark theme can come up from a light one");
+        assert_eq!(all.len(), 6, "every dark theme can come up from a light one");
     }
 
     #[test]
     fn a_theme_is_found_by_name_and_set_for_the_thread() {
-        assert_eq!(index_of("midnight"), 7);
+        assert_eq!(index_of("midnight"), 10);
         assert_eq!(index_of("no such theme"), 0, "an unknown name is the default");
         set("Terminal");
         assert_eq!(ACCENT(), 0x168a35);

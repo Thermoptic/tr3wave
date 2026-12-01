@@ -1311,8 +1311,8 @@ pub(crate) mod tests {
         p.handle(ev, &mut m);
         let Panel::Prefs(pr) = &p else { unreachable!() };
         let names: Vec<&str> = pr.theme_shown.iter().map(|&n| crate::theme::THEMES[n].name).collect();
-        assert_eq!(names, ["Midnight", "Charcoal", "Terminal", "Nord"]);
-        assert!(pick_theme(&mut p, &mut m, 2));
+        assert_eq!(names, ["tr3wave Dracula", "tr3wave Frappe", "Midnight", "Charcoal", "Terminal", "Nord"]);
+        assert!(pick_theme(&mut p, &mut m, 4));
         assert_eq!(m.settings().theme, "Terminal", "a pick is a place among the cards shown");
         let ev = {
             let r = p.form().rect(tabs);

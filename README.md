@@ -89,7 +89,7 @@ F11 (Esc leaves it).
 
 ## Look and settings
 
-- **17 themes**, thirteen light and four dark: tr3wave (the default), Ember, Ocean, Forest, Violet, Rose, Amber,
+- **20 themes**, fourteen light and six dark: tr3wave (the default; gradient accent), tr3wave Dracula, tr3wave Frappe and tr3wave Latte (Base16 colours), Ember, Ocean, Forest, Violet, Rose, Amber,
   Midnight, Charcoal, Terminal, Peach, Tangerine, Bondi Blue, Clean, Graphite, Grey and Nord.
   They change the window and its dialogs at once.
 - **Fonts**: pick the typeface of the whole window from the ones the system has. JetBrains

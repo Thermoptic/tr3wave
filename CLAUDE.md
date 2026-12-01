@@ -44,7 +44,7 @@ Workspace (`Cargo.toml`): three library crates and one app.
     `shell.rs` (layout, drawing of the whole window, `render_all`), `shellbar.rs` (player
     bar), `shellplaylist.rs`, `foldertree_shell.rs` (the two folder columns),
     `shellmenu.rs` (menu bar), `shellpanel.rs` (hosts the dialogs as windows),
-    `theme.rs` (colours, sizes, the 17 themes), `gfx.rs` (rounded shapes, vector icons),
+    `theme.rs` (colours, sizes, the 20 themes), `gfx.rs` (rounded shapes, vector icons),
     `pen.rs`.
   - `foldertree.rs`: the Media Library folder tree (groups, folders, virtual Bookmarks and
     History folders, right list, sorting, dragging). `library.rs`: the library pane around it.
