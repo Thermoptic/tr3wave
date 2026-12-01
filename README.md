@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo/png/tr3wave-256.png" alt="The tr3wave logo: a vinyl record in coral and pink with an orange label" width="128">
+</p>
+
 <h1 align="center">tr3wave</h1>
 
 <p align="center">
