@@ -89,9 +89,7 @@ F11 (Esc leaves it).
 
 ## Look and settings
 
-- **20 themes**, fourteen light and six dark: tr3wave (the default; gradient accent), tr3wave Dracula, tr3wave Frappe and tr3wave Latte (Base16 colours), Ember, Ocean, Forest, Violet, Rose, Amber,
-  Midnight, Charcoal, Terminal, Peach, Tangerine, Bondi Blue, Clean, Graphite, Grey and Nord.
-  They change the window and its dialogs at once.
+- **20 themes**, fourteen light and six dark: tr3wave (the default; gradient accent) first, then the light ones: Ember, Ocean, Forest, Violet, Rose, Amber, Peach, Tangerine, Bondi Blue, Clean, Graphite, Grey and Latte, then the dark ones: Midnight, Charcoal, Terminal, Nord, Dracula and Frappe (Latte, Dracula and Frappe in Base16 colours). They change the window and its dialogs at once.
 - **Fonts**: pick the typeface of the whole window from the ones the system has. JetBrains
   Mono comes with the program, and the text size of the menus, the columns and the player bar
   is set separately.

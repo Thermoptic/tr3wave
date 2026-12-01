@@ -16,8 +16,8 @@ All notable changes to tr3wave are documented here. The format follows
 
 ### Added
 
-- Three variants of the tr3wave theme with the colours of Base16 schemes: **tr3wave Dracula**,
-  **tr3wave Frappe** (Catppuccin Frappe, dark) and **tr3wave Latte** (Catppuccin Latte, light). They keep
+- Three themes with the colours of Base16 schemes, in the style of tr3wave: **Dracula**,
+  **Frappe** (Catppuccin Frappe, dark) and **Latte** (Catppuccin Latte, light). They keep
   the gradient accent, running from the scheme's orange to its pink or mauve.
 
 - A theme called **tr3wave**: a warm light ground whose accent is a gradient from orange to pink,
