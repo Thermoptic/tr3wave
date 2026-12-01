@@ -262,7 +262,7 @@ impl CopyPanel {
         // Margins of 28 all round; the groups are 22 to 24 apart.
         let (w, pad) = (560, 28);
         let inner = w - 2 * pad;
-        let mut form = Form::new(w, 430);
+        let mut form = Form::new(w, 492);
         let heading = form.add(Rect::new(pad, 26, inner, 24), Widget::Heading { text: String::new() });
         form.add(Rect::new(pad, 54, inner, 20), Widget::Label { text: "Pick a folder, then how the files are named.".into(), dim: true });
         form.add(Rect::new(pad, 96, inner, 16), Widget::Label { text: "SAVE TO".into(), dim: true });
@@ -283,12 +283,12 @@ impl CopyPanel {
                 action: Act::CopyNaming,
             },
         );
-        let preview = form.add(Rect::new(pad, 258, inner, 64), Widget::Preview { lines: vec![] });
-        let status = form.add(Rect::new(pad, 336, inner, 20), Widget::Label { text: String::new(), dim: true });
+        let preview = form.add(Rect::new(pad, 258, inner, 126), Widget::Preview { lines: vec![] });
+        let status = form.add(Rect::new(pad, 398, inner, 20), Widget::Label { text: String::new(), dim: true });
         let cancel =
-            form.add(Rect::new(w - pad - 96, 368, 96, 38), Widget::Button { label: "Cancel".into(), action: Act::Close, default: false });
+            form.add(Rect::new(w - pad - 96, 430, 96, 38), Widget::Button { label: "Cancel".into(), action: Act::Close, default: false });
         let start = form.add(
-            Rect::new(w - pad - 96 - 10 - 160, 368, 160, 38),
+            Rect::new(w - pad - 96 - 10 - 160, 430, 160, 38),
             Widget::Button { label: "Copy files".into(), action: Act::CopyStart, default: true },
         );
         let mut p = CopyPanel {
@@ -376,7 +376,7 @@ impl CopyPanel {
             *out = files
                 .iter()
                 .zip(after)
-                .take(2)
+                .take(5)
                 .map(|(f, to)| (f.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), to))
                 .collect();
         }
@@ -595,6 +595,20 @@ mod tests {
         assert!(c.naming_mode == 0 && c.shown.preview[1].1 == "song1.mp3");
         pick(&mut p, &mut m, 1);
         assert_eq!(m.settings().copy_naming, 1, "remembered");
+    }
+
+    #[test]
+    fn the_preview_shows_five_examples_of_a_longer_list() {
+        let (m, _) = model_with_files("five", 7);
+        let p = Panel::open(PanelKind::CopyToDevice, &m);
+        let Panel::Copy(c) = &p else { panic!("not the copy window") };
+        assert_eq!(c.shown.preview.len(), 5, "five of the seven");
+        let r = c.form.rect(c.preview);
+        assert!(r.h >= 5 * 22 + 16, "the box has room for five rows: {}", r.h);
+        let (m, _) = model_with_files("three", 3);
+        let p = Panel::open(PanelKind::CopyToDevice, &m);
+        let Panel::Copy(c) = &p else { panic!("not the copy window") };
+        assert_eq!(c.shown.preview.len(), 3, "all of three");
     }
 
     #[test]

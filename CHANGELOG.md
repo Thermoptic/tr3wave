@@ -8,6 +8,7 @@ All notable changes to tr3wave are documented here. The format follows
 
 ### Added
 
+- Copy playlist to device shows five examples of the new names instead of two, in a taller box.
 - **Text rendering** under Preferences > Font, three switches, all off by default so the text looks as before:
   *Even letter spacing* (letters placed on thirds of a pixel, so none run together),
   *ClearType-style text* (the red, green and blue parts of each pixel used one by one, sharper on an

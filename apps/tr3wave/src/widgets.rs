@@ -1185,7 +1185,8 @@ fn draw_tabs(pen: &mut Pen, r: Rect, labels: &[String], selected: usize) {
 fn draw_preview(pen: &mut Pen, r: Rect, lines: &[(String, String)]) {
     pen.panel(r.x, r.y, r.w, r.h, RADIUS_BUTTON + 3, mix(FIELD_BG(), BG(), 0.5), BORDER());
     let rows = lines.len().max(1) as i32;
-    let step = (r.h - 16) / rows;
+    // A row is never taller than needed: a short list sits at the top of the box.
+    let step = ((r.h - 16) / rows).min(22);
     // The arrows stand in a column, just after the longest of the names before.
     let half = (r.w - 32 - 24) / 2;
     let widest = lines.iter().map(|(from, _)| pen.width(from)).max().unwrap_or(0).min(half);
