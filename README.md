@@ -13,6 +13,8 @@ One window with your folders, the files in them and the playlist, and a player b
   <img src="apps/tr3wave/tests/golden-shell/shell-tree-picked.png" alt="The tr3wave window: folders on the left, the files of the picked folder in the middle, the playlist on the right, the player bar below" width="760">
 </p>
 
+Free and open source, made in 2026 by Thermoptic Software. Home page: <https://thermoptic.github.io/tr3wave/>.
+
 tr3wave has its own look and no title bar of the system: the window and its dialogs are drawn
 by the program itself, with round corners. Folders are read from the disk as they are (no tags
 are read and no library has to be scanned), so a folder you add is there at once.
@@ -39,6 +41,8 @@ The borders between the columns can be dragged, and a double click puts them bac
   kept between runs.
 - **Bookmarks, History and My Playlists** can be shown as folders of their own (switched on in
   Folders & Groups). The heart in the player bar adds the playing track to the Bookmarks.
+- **PortableMusic**: music in the `PortableMusic` folder beside `tr3wave.exe` shows up as a folder
+  at the foot of the list by itself (see [Portable](#portable)).
 - **Filter** the folder on screen with Ctrl+F: only the files and folders with your words stay.
 - **Back, forward and up** are buttons in the toolbar, beside the path of the folder, and
   Alt+Left, Alt+Right and Alt+Up (or a mouse's side buttons) do the same.
@@ -56,6 +60,10 @@ The borders between the columns can be dragged, and a double click puts them bac
   another place; a line shows where it will land and the list scrolls at its edges. Pick
   several with Shift or Ctrl and a click, as in the file manager, or by dragging over the rows.
 - **Order the list** by a click on Name, Time or Modified; a second click turns the order round.
+  Rows are numbered 01, 02 ... and Modified shows the date only.
+- **Tab** moves the keys between the files and the playlist. Only the column that has the keys
+  shows its selected rows: the mark drains out of one column and fills the other in a split
+  second, and Tab brings back the row marked last there (or the top one).
 - **Save** the playlist, or **Save Quick Playlist** in one click to your Default Playlist
   Location as `Playlist_<tracks>tracks_<date>.m3u`. **Copy playlist to clipboard** puts
   every file on the clipboard to paste into a folder.
@@ -95,7 +103,7 @@ F11 (Esc leaves it).
 
 - **20 themes**, fourteen light and six dark: tr3wave (the default; gradient accent) first, then the light ones: Ember, Ocean, Forest, Violet, Rose, Amber, Peach, Tangerine, Bondi Blue, Clean, Graphite, Grey and Latte, then the dark ones: Midnight, Charcoal, Terminal, Nord, Dracula and Frappe (Latte, Dracula and Frappe in Base16 colours). They change the window and its dialogs at once.
 - **Fonts**: pick the typeface of the whole window from the ones the system has. JetBrains
-  Mono comes with the program, and the text size of the menus, the columns and the player bar
+  Mono comes with the program and is the default, and the text size of the menus, the columns and the player bar
   is set separately.
 - **Preferences** has sections in groups (Look, Sound, System): every setting is a row with
   its name, a line saying what it does and its control, with switches, sliders and a gallery of

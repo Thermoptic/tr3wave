@@ -6,6 +6,8 @@ All notable changes to tr3wave are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-01
+
 ### Changed
 
 - The About text: the version, a short joke, that it is free and open source, made in 2026 by Thermoptic
