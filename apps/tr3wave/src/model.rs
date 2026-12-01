@@ -2075,11 +2075,13 @@ mod tests {
     }
 
     #[test]
-    fn about_names_every_system_tr3wave_runs_on() {
+    fn about_has_the_version_the_home_page_and_who_made_it() {
         let mut m = with_songs(0);
         m.exec(Command::About);
         let Some(UiReq::Dialog(DialogKind::Info, Request::Info { text, .. })) = m.ui.last() else { panic!("no About") };
-        assert!(text.contains("macOS, Linux and Windows"), "{text}");
+        assert!(text.starts_with(crate::edition::title().as_str()), "the version first: {text}");
+        assert!(text.contains("https://thermoptic.github.io/tr3wave/"), "{text}");
+        assert!(text.contains("2026") && text.contains("Thermoptic Software") && text.contains("open source"), "{text}");
     }
 
     #[test]
