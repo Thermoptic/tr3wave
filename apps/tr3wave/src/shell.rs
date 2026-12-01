@@ -443,7 +443,7 @@ pub enum Focus {
 }
 
 /// How long the mark takes to move from one column to the other when Tab is pressed.
-pub const TAB_SECS: f32 = 0.26;
+pub const TAB_SECS: f32 = 0.16;
 
 /// How much of the selected rows the middle column and the playlist show `t` (0 to 1) of the way
 /// through the move: the column it leaves drains towards the other side while the one it enters fills

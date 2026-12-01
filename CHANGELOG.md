@@ -31,7 +31,7 @@ All notable changes to tr3wave are documented here. The format follows
   `%APPDATA%	r3wave`. Paths on the drive of the program are kept without the drive letter
   (`%DRIVE%`), so they are found again when the drive gets another letter. Where the program's
   folder cannot be written to, the system's folder is used as before.
-- Tab moves the selection with a quick animation (about a quarter of a second): the mark drains from one
+- Tab moves the selection with a quick animation (about a sixth of a second): the mark drains from one
   column towards the other side while it fills the other column from its near edge, like water poured
   between two vessels.
 - Three themes with the colours of Base16 schemes, in the style of tr3wave: **Dracula**,
