@@ -32,15 +32,15 @@ pub fn items(model: &Model, which: usize) -> Vec<MenuItem> {
     let s = model.settings();
     let mut items = match which {
         0 => vec![
-            MenuItem::cmd("Add folder to the library…", "", C::LibraryAddFolder),
-            MenuItem::cmd("Open file(s)…", "", C::OpenFile),
-            MenuItem::cmd("Open folder…", "", C::OpenFolder),
-            MenuItem::cmd("Open URL…", "", C::OpenUrl),
+            MenuItem::cmd("Add folder to the library", "", C::LibraryAddFolder),
+            MenuItem::cmd("Open file(s)", "", C::OpenFile),
+            MenuItem::cmd("Open folder", "", C::OpenFolder),
+            MenuItem::cmd("Open URL", "", C::OpenUrl),
             MenuItem::sep(),
-            MenuItem::cmd("Load playlist…", "", C::PlaylistOpen),
-            MenuItem::cmd("Save playlist…", "", C::PlaylistSave),
+            MenuItem::cmd("Load playlist", "", C::PlaylistOpen),
+            MenuItem::cmd("Save playlist", "", C::PlaylistSave),
             MenuItem::sep(),
-            MenuItem::cmd("Preferences…", "", C::Preferences),
+            MenuItem::cmd("Preferences", "", C::Preferences),
             MenuItem::sep(),
             MenuItem::cmd("Exit", "", C::Exit),
         ],
@@ -57,16 +57,16 @@ pub fn items(model: &Model, which: usize) -> Vec<MenuItem> {
             MenuItem::cmd("Reverse order", "", C::ReverseList),
             MenuItem::cmd("Randomize order", "", C::RandomizeList),
             MenuItem::sep(),
-            MenuItem::cmd("File info…", "", C::FileInfo),
+            MenuItem::cmd("File info", "", C::FileInfo),
             MenuItem::sep(),
             MenuItem::sub("Bookmarks", model.bookmarks_menu()),
         ],
         2 => {
             let mut v = vec![
                 MenuItem::cmd("Rescan the folder on screen", "", C::LibraryRescan),
-                MenuItem::cmd("Jump to file…", "", C::LibraryJump),
-                MenuItem::cmd("Filter the folder…", "", C::LibraryFilter),
-                MenuItem::cmd("Folders and groups…", "", C::LibraryEditFolders),
+                MenuItem::cmd("Jump to file", "", C::LibraryJump),
+                MenuItem::cmd("Filter the folder", "", C::LibraryFilter),
+                MenuItem::cmd("Folders and groups", "", C::LibraryEditFolders),
                 MenuItem::cmd("Remove folder from the list", "", C::LibraryRemoveFolder),
                 MenuItem::sep(),
             ];
@@ -83,7 +83,7 @@ pub fn items(model: &Model, which: usize) -> Vec<MenuItem> {
             MenuItem::sep(),
             MenuItem::cmd("Rewind 5 seconds", "", C::Back5s),
             MenuItem::cmd("Forward 5 seconds", "", C::Fwd5s),
-            MenuItem::cmd("Jump to time…", "", C::JumpToTime),
+            MenuItem::cmd("Jump to time", "", C::JumpToTime),
             MenuItem::sep(),
             MenuItem::cmd("Repeat", "", C::ToggleRepeat).checked(s.repeat),
             MenuItem::cmd("Shuffle", "", C::ToggleShuffle).checked(s.shuffle),
@@ -95,11 +95,11 @@ pub fn items(model: &Model, which: usize) -> Vec<MenuItem> {
         .chain(model.sound_menu())
         .collect(),
         4 => vec![
-            MenuItem::cmd("Preferences…", "", C::Preferences),
-            MenuItem::cmd("Play history…", "", C::History),
+            MenuItem::cmd("Preferences", "", C::Preferences),
+            MenuItem::cmd("Play history", "", C::History),
             MenuItem::sep(),
             MenuItem::cmd("Copy playlist to clipboard", "", C::PlCopyToClipboard),
-            MenuItem::cmd("Copy playlist to device…", "", C::PlCopyToDevice),
+            MenuItem::cmd("Copy playlist to device", "", C::PlCopyToDevice),
         ],
         _ => vec![MenuItem::cmd("About", "", C::About)],
     };
@@ -116,7 +116,7 @@ pub fn playlist_menu(model: &Model, on_row: bool) -> Vec<MenuItem> {
         vec![
             MenuItem::cmd("Save Quick Playlist", "", C::PlSaveQuick),
             MenuItem::cmd("Copy playlist to clipboard", "", C::PlCopyToClipboard),
-            MenuItem::cmd("Copy playlist to device…", "", C::PlCopyToDevice),
+            MenuItem::cmd("Copy playlist to device", "", C::PlCopyToDevice),
             MenuItem::cmd("Clear the playlist", "", C::ClearPlaylist),
             MenuItem::sep(),
             MenuItem::sub("Sort", model.sort_menu()),
@@ -465,7 +465,7 @@ mod tests {
         assert!(copy(&items), "and so does a right click on a track");
         assert!(copy(&super::items(&model, 4)), "and so does Tools");
         let lib = library_menu(&model);
-        assert!(lib.iter().any(|i| i.label == "Play") && lib.iter().any(|i| i.label == "Add folder…"));
+        assert!(lib.iter().any(|i| i.label == "Play") && lib.iter().any(|i| i.label == "Add folder"));
         let m = OpenMenu::popup(items, (1095, 695), &mut f, 100, WIN);
         let r = m.levels[0].rect;
         assert!(m.bar.is_none() && r.x + r.w <= WIN.0 && r.y + r.h <= WIN.1, "{r:?}");

@@ -70,7 +70,7 @@ as they were.
 
 ## Copy playlist to device
 
-*Tools > Copy playlist to device…* copies every file of the playlist to a folder, for a phone,
+*Tools > Copy playlist to device* copies every file of the playlist to a folder, for a phone,
 a memory stick or an MP3 player. Pick the folder with **Browse** (or type its path), then how
 the files are named:
 

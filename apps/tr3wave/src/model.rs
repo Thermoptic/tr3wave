@@ -935,7 +935,7 @@ impl Model {
         use Command as C;
         let mut v = vec![
             MenuItem::cmd("Add current as bookmark", "Alt+I", C::AddBookmark),
-            MenuItem::cmd("Remove bookmark…", "Ctrl+Alt+I", C::RemoveBookmark),
+            MenuItem::cmd("Remove bookmark", "Ctrl+Alt+I", C::RemoveBookmark),
         ];
         if !self.bookmarks.is_empty() {
             v.push(MenuItem::sep());
@@ -1611,24 +1611,24 @@ impl Model {
                 v.push(MenuItem::sep());
                 v.push(MenuItem::sub("Auto-load presets", presets(true)));
                 v.push(MenuItem::cmd("Default", "", Command::EqLoadDefault));
-                v.push(MenuItem::cmd("From EQF…", "", Command::EqImportEqf));
+                v.push(MenuItem::cmd("From EQF", "", Command::EqImportEqf));
                 v
             }),
             MenuItem::sub(
                 "Save",
                 vec![
-                    MenuItem::cmd("Preset…", "", Command::EqPresetSave),
-                    MenuItem::action("Auto-load preset…", "", MenuAction::EqDialog(DialogKind::EqSavePreset { auto: true })),
+                    MenuItem::cmd("Preset", "", Command::EqPresetSave),
+                    MenuItem::action("Auto-load preset", "", MenuAction::EqDialog(DialogKind::EqSavePreset { auto: true })),
                     MenuItem::cmd("Default", "", Command::EqSaveDefault),
                     MenuItem::sep(),
-                    MenuItem::cmd("To EQF…", "", Command::EqExportEqf),
+                    MenuItem::cmd("To EQF", "", Command::EqExportEqf),
                 ],
             ),
             MenuItem::sub(
                 "Delete",
                 vec![
-                    MenuItem::cmd("Preset…", "", Command::EqPresetDelete),
-                    MenuItem::action("Auto-load preset…", "", MenuAction::EqDialog(DialogKind::EqDeletePreset { auto: true })),
+                    MenuItem::cmd("Preset", "", Command::EqPresetDelete),
+                    MenuItem::action("Auto-load preset", "", MenuAction::EqDialog(DialogKind::EqDeletePreset { auto: true })),
                 ],
             ),
             MenuItem::sep(),
@@ -1644,12 +1644,12 @@ impl Model {
             MenuItem::cmd("Remove item(s)", "Del", C::PlRemoveSelected),
             MenuItem::cmd("Crop item(s)", "Ctrl+Del", C::PlCropSelected),
             MenuItem::sep(),
-            MenuItem::cmd("View file info…", "Alt+3", C::FileInfo),
-            MenuItem::cmd("Playlist entry…", "Ctrl+E", C::EditPlaylistEntry),
+            MenuItem::cmd("View file info", "Alt+3", C::FileInfo),
+            MenuItem::cmd("Playlist entry", "Ctrl+E", C::EditPlaylistEntry),
             MenuItem::cmd("Bookmark item(s)", "Alt+I", C::BookmarkSelected),
             MenuItem::cmd("Scan ReplayGain", "", C::ScanReplayGain),
             MenuItem::cmd("Copy playlist to clipboard", "", C::PlCopyToClipboard),
-            MenuItem::cmd("Copy playlist to device…", "", C::PlCopyToDevice),
+            MenuItem::cmd("Copy playlist to device", "", C::PlCopyToDevice),
             MenuItem::sep(),
             MenuItem::cmd("Save Quick Playlist", "", C::PlSaveQuick),
             MenuItem::sep(),

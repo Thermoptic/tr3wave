@@ -1003,11 +1003,11 @@ impl Model {
             MenuItem::cmd("Play", "Enter", Command::LibraryPlay),
             MenuItem::cmd("Add to the playlist", "Shift+Enter", Command::LibraryEnqueue),
             MenuItem::sep(),
-            MenuItem::cmd("Add folder…", "", Command::LibraryAddFolder),
+            MenuItem::cmd("Add folder", "", Command::LibraryAddFolder),
         ];
         if self.library.tree_mode {
-            items.push(MenuItem::cmd("Jump to file…", "J", Command::LibraryJump));
-            items.push(MenuItem::cmd("Folders and groups…", "", Command::LibraryEditFolders));
+            items.push(MenuItem::cmd("Jump to file", "J", Command::LibraryJump));
+            items.push(MenuItem::cmd("Folders and groups", "", Command::LibraryEditFolders));
         }
         if self.library.tree_mode && self.library.tree.on_files() {
             items.push(MenuItem::sep());

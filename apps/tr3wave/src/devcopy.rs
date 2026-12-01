@@ -641,10 +641,10 @@ mod tests {
     #[test]
     fn both_playlist_menus_and_tools_have_it() {
         let m = Model::for_tests();
-        assert!(m.playlist_row_menu().iter().any(|i| i.label == "Copy playlist to device…"));
+        assert!(m.playlist_row_menu().iter().any(|i| i.label == "Copy playlist to device"));
         for menu in [crate::shellmenu::playlist_menu(&m, false), crate::shellmenu::playlist_menu(&m, true), crate::shellmenu::items(&m, 4)]
         {
-            assert!(menu.iter().any(|i| i.label == "Copy playlist to device…"));
+            assert!(menu.iter().any(|i| i.label == "Copy playlist to device"));
         }
     }
 }
