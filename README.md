@@ -104,7 +104,7 @@ F11 (Esc leaves it).
 - **20 themes**, fourteen light and six dark: tr3wave (the default; gradient accent) first, then the light ones: Ember, Ocean, Forest, Violet, Rose, Amber, Peach, Tangerine, Bondi Blue, Clean, Graphite, Grey and Latte, then the dark ones: Midnight, Charcoal, Terminal, Nord, Dracula and Frappe (Latte, Dracula and Frappe in Base16 colours). They change the window and its dialogs at once.
 - **Fonts**: pick the typeface of the whole window from the ones the system has. JetBrains
   Mono comes with the program and is the default, and the text size of the menus, the columns and the player bar
-  is set separately.
+  is set separately. Three switches under Preferences > Font, off to begin with, make small text clearer: even letter spacing, ClearType-style edges and stronger thin strokes.
 - **Preferences** has sections in groups (Look, Sound, System): every setting is a row with
   its name, a line saying what it does and its control, with switches, sliders and a gallery of
   themes.

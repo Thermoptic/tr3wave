@@ -6,6 +6,13 @@ All notable changes to tr3wave are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Text rendering** under Preferences > Font, three switches, all off by default so the text looks as before:
+  *Even letter spacing* (letters placed on thirds of a pixel, so none run together),
+  *ClearType-style text* (the red, green and blue parts of each pixel used one by one, sharper on an
+  LCD screen) and *Stronger text* (thin strokes drawn darker). The list of typefaces shows six rows.
+
 ### Changed
 
 - A long name in the playlist and in the middle column goes on until the time or the date begins, no

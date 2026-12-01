@@ -301,6 +301,9 @@ pub enum Flag {
     KeepScanOpen,
     EnqueueDefault,
     HideExt,
+    EvenSpacing,
+    ClearType,
+    StrongerText,
 }
 
 impl Flag {
@@ -318,6 +321,9 @@ impl Flag {
             Flag::KeepScanOpen => "Keep the ReplayGain scan window open",
             Flag::EnqueueDefault => "Enter and double-click enqueue instead of playing",
             Flag::HideExt => "Hide file extension",
+            Flag::EvenSpacing => "Even letter spacing",
+            Flag::ClearType => "ClearType-style text",
+            Flag::StrongerText => "Stronger text",
         }
     }
 
@@ -334,6 +340,9 @@ impl Flag {
             Flag::GlobalHotkeys => "Control the player from any program",
             Flag::KeepScanOpen => "It stays when the scan is done",
             Flag::HideExt => "Names in the folder tree lose .mp3 and the like",
+            Flag::EvenSpacing => "Letters on thirds of a pixel, so none run together",
+            Flag::ClearType => "Sharper edges on an LCD screen, from its red, green and blue parts",
+            Flag::StrongerText => "Thin strokes drawn darker, so small letters stay distinct",
         }
     }
 
@@ -360,6 +369,9 @@ impl Flag {
             Flag::KeepScanOpen => &mut s.rg_scan_keep_open,
             Flag::EnqueueDefault => &mut s.enqueuedef,
             Flag::HideExt => &mut s.ml_hide_ext,
+            Flag::EvenSpacing => &mut s.font_even_spacing,
+            Flag::ClearType => &mut s.font_cleartype,
+            Flag::StrongerText => &mut s.font_stronger,
         }
     }
 
@@ -845,9 +857,18 @@ impl Preferences {
                         fonts.iter().map(|(name, terminal)| format!("{name}\t{}", if *terminal { "Terminal" } else { "Text" })).collect();
                     let current = fonts.iter().position(|(name, _)| *name == s.font_family);
                     let list = Widget::List { rows: vec![], selected: None, scroll: 0 };
-                    font_list = form.add_on(page, Rect::new(x0, y, cw, 8 * ROW_H + 4), list);
+                    font_list = form.add_on(page, Rect::new(x0, y, cw, 6 * ROW_H + 4), list);
                     form.set_rows(font_list, rows, current);
-                    y += 8 * ROW_H + 4 + 16;
+                    y += 6 * ROW_H + 4 + 16;
+                    // How the letters are drawn: the plain way unless one of these is switched on.
+                    form.add_on(page, Rect::new(x0, y, cw, 20), Widget::Label { text: "TEXT RENDERING".into(), dim: true });
+                    y += 26;
+                    let flags = [Flag::EvenSpacing, Flag::ClearType, Flag::StrongerText];
+                    let top = y;
+                    y = card(&mut form, page, x0, y, cw, flags.len() as i32);
+                    for (n, &f) in flags.iter().enumerate() {
+                        switch(&mut form, page, x0, top + n as i32 * RH, cw, f, s, false);
+                    }
                 }
                 Section::Desktop => {
                     form.add_on(page, Rect::new(x0, y, cw, 20), Widget::Label { text: "OPEN WITH TR3WAVE".into(), dim: true });

@@ -89,6 +89,33 @@ pub fn installed(dirs: &[PathBuf]) -> Vec<PathBuf> {
     v
 }
 
+/// How text is drawn: the plain way (the default), or with one or more of the refinements chosen
+/// under Preferences > Font.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct TextStyle {
+    /// Letters on thirds of a pixel: even spaces, no letters running together.
+    pub even_spacing: bool,
+    /// The red, green and blue parts of a pixel used one by one (ClearType-like).
+    pub cleartype: bool,
+    /// Thin strokes drawn darker.
+    pub stronger: bool,
+}
+
+thread_local! {
+    /// The way text is drawn now. The window and its dialogs are drawn on one thread.
+    static STYLE: std::cell::Cell<TextStyle> = const { std::cell::Cell::new(TextStyle { even_spacing: false, cleartype: false, stronger: false }) };
+}
+
+/// Draws text in `style` from now on.
+pub fn set_style(style: TextStyle) {
+    STYLE.set(style);
+}
+
+/// The way the settings ask text to be drawn.
+pub fn style_of(s: &tr3wave_core::config::Settings) -> TextStyle {
+    TextStyle { even_spacing: s.font_even_spacing, cleartype: s.font_cleartype, stronger: s.font_stronger }
+}
+
 pub struct Font {
     /// The font itself first, then system fonts picked up for missing
     /// characters.
@@ -98,6 +125,8 @@ pub struct Font {
     /// Which face draws each character met so far; `None` when none can.
     face_of: HashMap<char, Option<usize>>,
     cache: HashMap<(char, u32), (fontdue::Metrics, Vec<u8>)>,
+    /// The same glyphs as red, green and blue parts of each pixel, for the refined ways of drawing.
+    sub_cache: HashMap<(char, u32), (fontdue::Metrics, Vec<u8>)>,
 }
 
 /// Whether `face` draws `c`: maps it to a glyph with an outline. A font
@@ -116,7 +145,13 @@ impl Font {
         if face.is_none() {
             log::warn!("no usable TrueType font found; text will be blank");
         }
-        Font { faces: face.into_iter().collect(), files: HashMap::new(), face_of: HashMap::new(), cache: HashMap::new() }
+        Font {
+            faces: face.into_iter().collect(),
+            files: HashMap::new(),
+            face_of: HashMap::new(),
+            cache: HashMap::new(),
+            sub_cache: HashMap::new(),
+        }
     }
 
     pub fn load(family: &str) -> Font {
@@ -180,6 +215,16 @@ impl Font {
         Some(self.cache.entry((c, px)).or_insert_with(|| face.rasterize(c, px as f32)))
     }
 
+    /// A glyph as three coverages to each pixel (red, green, blue), left to right.
+    fn glyph_sub(&mut self, c: char, px: u32) -> Option<&(fontdue::Metrics, Vec<u8>)> {
+        let i = self.face(c).or((!self.faces.is_empty()).then_some(0))?;
+        let face = &self.faces[i];
+        if self.sub_cache.len() > 4096 {
+            self.sub_cache.clear();
+        }
+        Some(self.sub_cache.entry((c, px)).or_insert_with(|| face.rasterize_subpixel(c, px as f32)))
+    }
+
     pub fn ascent(&self, px: u32) -> i32 {
         self.ascent_at(px as f32)
     }
@@ -212,6 +257,10 @@ impl Font {
     /// that the text keeps its length against the rest of the window.
     #[allow(clippy::too_many_arguments)]
     pub fn draw_at(&mut self, b: &mut Bitmap, x: i32, baseline: i32, text: &str, size: f32, color: u32, clip_x: i32, clip_w: i32) -> i32 {
+        let style = STYLE.get();
+        if style != TextStyle::default() {
+            return self.draw_refined(b, x, baseline, text, size, color, (clip_x, clip_w), style);
+        }
         let (px, step) = raster(size);
         let mut pen = x as f32;
         for c in text.chars() {
@@ -227,6 +276,66 @@ impl Font {
                     }
                     if let Some(bg) = b.get(px_x, px_y) {
                         b.set(px_x, px_y, mix(bg, color, a as f32 / 255.0));
+                    }
+                }
+            }
+            pen += m.advance_width * step;
+            if pen as i32 > clip_x + clip_w {
+                break;
+            }
+        }
+        pen.round() as i32
+    }
+
+    /// Draws as [`Font::draw_at`] does, with the refinements of `style`: the glyphs are drawn in
+    /// thirds of a pixel, so that a letter can start a third of a pixel in (even spaces), and each
+    /// colour part of a pixel can have its own coverage (ClearType-like edges).
+    #[allow(clippy::too_many_arguments)]
+    fn draw_refined(
+        &mut self,
+        b: &mut Bitmap,
+        x: i32,
+        baseline: i32,
+        text: &str,
+        size: f32,
+        color: u32,
+        clip: (i32, i32),
+        style: TextStyle,
+    ) -> i32 {
+        let (clip_x, clip_w) = clip;
+        let (px, step) = raster(size);
+        let mut pen = x as f32;
+        let channel = |c: u32, shift: u32| ((c >> shift) & 0xff) as f32;
+        for c in text.chars() {
+            let Some((m, sub)) = self.glyph_sub(c, px).map(|(m, c)| (*m, c.clone())) else { continue };
+            let thirds = if style.even_spacing { (pen * 3.0).round() as i32 } else { pen.round() as i32 * 3 };
+            let (ix, phase) = (thirds.div_euclid(3), thirds.rem_euclid(3));
+            let (gx, gy, w) = (ix + m.xmin, baseline - m.height as i32 - m.ymin, m.width as i32);
+            for row in 0..m.height as i32 {
+                // The coverage of third of a pixel `j` of this row, counted from the glyph's left edge.
+                let third = |j: i32| if j < 0 || j >= 3 * w { 0.0 } else { sub[(row * 3 * w + j) as usize] as f32 / 255.0 };
+                // The letter has moved `phase` thirds right, which can take it into one pixel more.
+                for col in 0..=w {
+                    let (px_x, px_y) = (gx + col, gy + row);
+                    if px_x < clip_x || px_x >= clip_x + clip_w {
+                        continue;
+                    }
+                    let s0 = 3 * col - phase;
+                    let boost = |a: f32| if style.stronger { a.powf(0.7) } else { a };
+                    let a = if style.cleartype {
+                        // Each colour part takes the three thirds around its own.
+                        [0, 1, 2].map(|k| boost((third(s0 + k - 1) + third(s0 + k) + third(s0 + k + 1)) / 3.0))
+                    } else {
+                        let a = boost((third(s0) + third(s0 + 1) + third(s0 + 2)) / 3.0);
+                        [a; 3]
+                    };
+                    if a.iter().all(|&v| v < 1.0 / 255.0) {
+                        continue;
+                    }
+                    if let Some(bg) = b.get(px_x, px_y) {
+                        let mixed =
+                            |k: usize, shift: u32| (channel(bg, shift) * (1.0 - a[k]) + channel(color, shift) * a[k]).round() as u32;
+                        b.set(px_x, px_y, (mixed(0, 16) << 16) | (mixed(1, 8) << 8) | mixed(2, 0));
                     }
                 }
             }
@@ -344,5 +453,30 @@ pub(crate) mod tests {
         let face = parse(data, "broken").unwrap();
         assert_ne!(face.lookup_glyph_index('7'), 0);
         assert!(!draws(&face, '7'));
+    }
+
+    #[test]
+    fn the_refined_ways_of_drawing_change_the_picture_and_the_plain_way_is_left_alone() {
+        let draw = |style: TextStyle| {
+            set_style(style);
+            let mut font = Font::load("JetBrains Mono");
+            let mut b = Bitmap::new(120, 24, 0xffffff);
+            font.draw(&mut b, 4, 4, "Illinois il1", 12, 0x000000, 0, 120);
+            set_style(TextStyle::default());
+            b
+        };
+        let ink = |b: &Bitmap| {
+            (0..120).flat_map(|x| (0..24).map(move |y| (x, y))).map(|(x, y)| 255 - (b.get(x, y).unwrap() & 0xff) as i32).sum::<i32>()
+        };
+        let plain = draw(TextStyle::default());
+        let same = |a: &Bitmap, b: &Bitmap| (0..120).all(|x| (0..24).all(|y| a.get(x, y) == b.get(x, y)));
+        assert!(same(&plain, &draw(TextStyle::default())), "the same every time");
+        let even = draw(TextStyle { even_spacing: true, ..TextStyle::default() });
+        assert!(!same(&plain, &even), "letters on thirds of a pixel are not where the whole pixels put them");
+        let lcd = draw(TextStyle { cleartype: true, ..TextStyle::default() });
+        let fringed = (0..120).any(|x| (0..24).any(|y| lcd.get(x, y).is_some_and(|p| (p >> 16 & 0xff) != (p & 0xff))));
+        assert!(fringed, "the colour parts of an edge differ");
+        let strong = draw(TextStyle { stronger: true, ..TextStyle::default() });
+        assert!(ink(&strong) > ink(&plain), "thin strokes are darker: {} against {}", ink(&strong), ink(&plain));
     }
 }

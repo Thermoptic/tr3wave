@@ -193,6 +193,12 @@ settings! {
     shell_contents_w: i32 = 0,
     /// The folder tree writes file names without their extension.
     ml_hide_ext: bool = true,
+    /// Text: letters placed on thirds of a pixel, so that the spaces between them are even.
+    font_even_spacing: bool = false,
+    /// Text: ClearType-style edges, using the red, green and blue parts of each pixel of an LCD screen.
+    font_cleartype: bool = false,
+    /// Text: thin strokes drawn darker, so that small letters stay distinct.
+    font_stronger: bool = false,
     /// The PortableMusic folder was taken out of the left column by the user: it does not come back by itself.
     portable_music_hidden: bool = false,
     /// Look for new and changed files in the library's folders at start.

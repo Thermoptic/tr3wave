@@ -88,6 +88,7 @@ pub fn run(opts: &Options) -> Result<(), String> {
     model.on_remote(opts.remotes.clone());
     let font_name = model.settings().font_family.clone();
     crate::theme::set(&model.settings().theme);
+    crate::font::set_style(crate::font::style_of(model.settings()));
     let mut app = ShellWindow {
         model,
         window: None,
@@ -642,6 +643,7 @@ impl ShellWindow {
         let (w, h) = self.size();
         let Some(window) = &self.window else { return };
         self.pct = (window.scale_factor() * 100.0).round().clamp(100.0, 300.0) as i32;
+        crate::font::set_style(crate::font::style_of(self.model.settings()));
         self.tool_w = shell::tool_widths(&mut self.font, self.pct, self.model.settings().menu_font_px);
         let drop_at = if self.lib_held && self.model.library.carrying() {
             self.drop_row()
