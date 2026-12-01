@@ -117,6 +117,7 @@ pub fn run(opts: &Options) -> Result<(), String> {
         dropped: Vec::new(),
         find: None,
         tab_anim: None,
+        tool_w: [82, 142, 110],
     };
     let result = event_loop.run_app(&mut app).map_err(|e| e.to_string());
     let _ = std::fs::remove_file(&socket);
@@ -180,6 +181,8 @@ struct ShellWindow {
     find: Option<Find>,
     /// Tab pressed: when, and whether the mark is on its way to the playlist.
     tab_anim: Option<(Instant, bool)>,
+    /// The widths of the toolbar buttons, as the last frame measured them.
+    tool_w: [i32; 3],
 }
 
 /// Where the window has not been kept yet.
@@ -227,6 +230,7 @@ impl ShellWindow {
         Layout::with_cols(dialog(self.pct, w), dialog(self.pct, h), (s.shell_tree_w, s.shell_contents_w))
             .with_text(s.window_font_px)
             .with_find(self.find.as_ref().map(|f| f.col))
+            .with_tools(self.tool_w)
     }
 
     fn bar(&self) -> BarLayout {
@@ -638,6 +642,7 @@ impl ShellWindow {
         let (w, h) = self.size();
         let Some(window) = &self.window else { return };
         self.pct = (window.scale_factor() * 100.0).round().clamp(100.0, 300.0) as i32;
+        self.tool_w = shell::tool_widths(&mut self.font, self.pct, self.model.settings().menu_font_px);
         let drop_at = if self.lib_held && self.model.library.carrying() {
             self.drop_row()
         } else if self.pl_drag.as_ref().is_some_and(|d| d.moved) {

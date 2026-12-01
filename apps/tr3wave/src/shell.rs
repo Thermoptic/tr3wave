@@ -61,6 +61,30 @@ pub struct Layout {
     pub text_px: i32,
     /// The column that has a search bar open at its foot, which takes some of its height.
     pub find: Option<Col>,
+    /// The widths of the toolbar's buttons (Play, Add to playlist, Clear), made to fit their words.
+    pub tool_w: [i32; 3],
+}
+
+/// The space inside a toolbar button on each side of what it says.
+pub const TOOL_PAD: i32 = 14;
+/// The width of a toolbar button's picture, and the space between it and the words.
+const TOOL_ICON: i32 = 14;
+const TOOL_GAP: i32 = 7;
+
+/// What the toolbar buttons say, and whether each has a picture before it.
+const TOOL_WORDS: [(&str, bool); 3] = [("Play", true), ("Add to playlist", true), ("Clear", false)];
+
+/// The widths of the toolbar buttons in dialog pixels: the picture and the words with the same
+/// space round them in each, so that the buttons match and the words sit in the middle.
+pub fn tool_widths(font: &mut Font, pct: i32, menu_px: i32) -> [i32; 3] {
+    let kept = crate::pen::size();
+    crate::pen::set_size(menu_px);
+    let w = TOOL_WORDS.map(|(words, icon)| {
+        let picture = if icon { TOOL_ICON + TOOL_GAP } else { 0 };
+        2 * TOOL_PAD + picture + crate::pen::text_width(font, words, pct)
+    });
+    crate::pen::set_size(kept);
+    w
 }
 
 impl Layout {
@@ -98,6 +122,7 @@ impl Layout {
             bar,
             text_px: FONT_PX as i32,
             find: None,
+            tool_w: [82, 142, 110],
         }
     }
 }
@@ -109,6 +134,11 @@ impl Layout {
     }
 
     /// The same layout with a search bar open in `find`.
+    /// The same with the toolbar buttons as wide as [`tool_widths`] made them.
+    pub fn with_tools(self, tool_w: [i32; 3]) -> Layout {
+        Layout { tool_w, ..self }
+    }
+
     pub fn with_find(self, find: Option<Col>) -> Layout {
         Layout { find, ..self }
     }
@@ -210,7 +240,8 @@ impl Layout {
     pub fn tool_buttons(&self) -> [(Tool, Rect); 3] {
         let y = self.toolbar.y + 6;
         let mut x = GAP + 4;
-        [(Tool::Play, 82), (Tool::Add, 142), (Tool::Clear, 110)].map(|(tool, w)| {
+        let w = self.tool_w;
+        [(Tool::Play, w[0]), (Tool::Add, w[1]), (Tool::Clear, w[2])].map(|(tool, w)| {
             let r = Rect::new(x, y, w, 28);
             x += w + 8;
             (tool, r)
@@ -474,6 +505,7 @@ fn on_screen(pct: i32, r: Rect) -> Rect {
 pub fn render(w: i32, h: i32, pct: i32, font: &mut Font, icons: &Icons, c: &Content) -> Bitmap {
     let mut frame = Bitmap::new(w, h, WINDOW());
     let l = Layout::with_cols(dialog(pct, w), dialog(pct, h), c.cols).with_text(c.sizes.1).with_find(c.find.map(|f| f.col));
+    let l = l.with_tools(tool_widths(font, pct, c.sizes.0));
     for r in [l.tree, l.contents, l.playlist, l.bar] {
         let s = on_screen(pct, r);
         gfx::panel(&mut frame, s.x, s.y, s.w, s.h, screen(pct, RADIUS_PANEL), PANEL(), BORDER());
@@ -491,9 +523,9 @@ pub fn render(w: i32, h: i32, pct: i32, font: &mut Font, icons: &Icons, c: &Cont
         };
         let s = on_screen(pct, r);
         gfx::fill_round(&mut frame, s.x, s.y, s.w, s.h, screen(pct, RADIUS_BUTTON), fill);
-        let size = screen(pct, 14);
+        let size = screen(pct, TOOL_ICON);
         if let Some(icon) = icon {
-            icons.draw(&mut frame, icon, s.x + screen(pct, 10), s.y + (s.h - size) / 2, size, ink);
+            icons.draw(&mut frame, icon, s.x + screen(pct, TOOL_PAD), s.y + (s.h - size) / 2, size, ink);
         }
     }
     for ((nav, r), can) in l.nav_buttons().into_iter().zip(c.nav) {
@@ -601,7 +633,7 @@ pub fn render(w: i32, h: i32, pct: i32, font: &mut Font, icons: &Icons, c: &Cont
             Tool::Add => ("Add to playlist", TEXT()),
             Tool::Clear => ("Clear", TEXT()),
         };
-        let indent = if tool == Tool::Clear { 14 } else { 10 + 14 + 7 };
+        let indent = TOOL_PAD + if tool == Tool::Clear { 0 } else { TOOL_ICON + TOOL_GAP };
         pen.text(r.x + indent, r.y + (r.h - crate::pen::size()) / 2 - 1, label, ink, r.x, r.w);
     }
     crate::pen::set_size(menu_px);
@@ -1298,5 +1330,18 @@ mod tests {
         assert_eq!(frame.get(button.x + 3, button.y + 3), Some(ACCENT()), "the Jump button is the accent colour");
         #[cfg(windows)]
         crate::gfx::tests::check("shell-find.png", &frame);
+    }
+
+    #[test]
+    fn the_toolbar_buttons_have_the_same_space_on_both_sides_of_what_they_say() {
+        let mut font = Font::load("Segoe UI");
+        let w = tool_widths(&mut font, 100, 12);
+        let mut words = |i: usize| crate::pen::text_width(&mut font, TOOL_WORDS[i].0, 100);
+        crate::pen::set_size(12);
+        for (i, &(_, icon)) in TOOL_WORDS.iter().enumerate() {
+            let picture = if icon { TOOL_ICON + TOOL_GAP } else { 0 };
+            assert_eq!(w[i], 2 * TOOL_PAD + picture + words(i), "button {i}: the same margin left and right");
+        }
+        assert!(w[1] > w[0] && w[1] > w[2], "the longest words, the widest button");
     }
 }

@@ -6,6 +6,11 @@ All notable changes to tr3wave are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The toolbar buttons (Play, Add to playlist, Clear) are as wide as their words, with the same space on
+  both sides of the picture and the words in each, so the words sit in the middle.
+
 ## [1.1.0] - 2026-12-01
 
 ### Changed
