@@ -388,9 +388,18 @@ impl Paths {
         if let Some(dir) = override_dir {
             return Self { config_dir: dir.clone(), data_dir: dir, share_dirs: Vec::new() };
         }
+        // Portable: everything is kept beside the program, so the folder can be moved (to a memory
+        // stick, say) with its settings. Where that folder cannot be written to (a program folder
+        // of the system), the system's own folder is used as before.
         if let Some(exe_dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)) {
-            if exe_dir.join("tr3wave.ini").is_file() {
-                return Self { config_dir: exe_dir.clone(), data_dir: exe_dir, share_dirs: Vec::new() };
+            let kept_here = exe_dir.join("tr3wave.ini").is_file();
+            if kept_here || writable(&exe_dir) {
+                let paths = Self { config_dir: exe_dir.clone(), data_dir: exe_dir.clone(), share_dirs: Vec::new() };
+                if !kept_here {
+                    // The first run beside the program: what was kept in the system's folder comes along.
+                    copy_own_files(&Self::system().config_dir, &exe_dir);
+                }
+                return paths;
             }
         }
         let mut paths = Self::system();
@@ -540,7 +549,7 @@ pub struct Config {
 impl Config {
     pub fn load(path: PathBuf) -> Self {
         let mut ini = match std::fs::read(&path) {
-            Ok(bytes) => Ini::parse_bytes(&bytes),
+            Ok(bytes) => Ini::parse_bytes(&portable_bytes(&bytes)),
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ini::new(),
             Err(e) => {
                 log::warn!("config: cannot read {}: {e}", path.display());
@@ -671,12 +680,46 @@ impl PluginConfig {
     }
 }
 
+/// Whether files can be made in `dir`.
+fn writable(dir: &Path) -> bool {
+    let probe = dir.join(".tr3wave-write-test");
+    let ok = std::fs::OpenOptions::new().write(true).create(true).truncate(true).open(&probe).is_ok();
+    let _ = std::fs::remove_file(&probe);
+    ok
+}
+
+/// Copies the settings and lists the player keeps from `from` to `to`, once, when the player
+/// starts beside its own folder for the first time. Nothing is taken out of `from`.
+fn copy_own_files(from: &Path, to: &Path) {
+    let Ok(entries) = std::fs::read_dir(from) else { return };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = entry.file_name();
+        let wanted = path.is_file() && name.to_str().is_some_and(|n| crate::portable::packs(&path) || n.ends_with(".q1"));
+        if wanted && !to.join(&name).exists() {
+            let _ = std::fs::copy(&path, to.join(&name));
+        }
+    }
+}
+
+/// The bytes of one of the player's own files with the drive of the program put back (see [`crate::portable`]).
+fn portable_bytes(bytes: &[u8]) -> Vec<u8> {
+    match std::str::from_utf8(bytes) {
+        Ok(text) => crate::portable::unpack(text).into_owned().into_bytes(),
+        Err(_) => bytes.to_vec(),
+    }
+}
+
 pub fn write_atomic(path: &Path, data: &[u8]) -> io::Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
     let tmp = path.with_extension("tmp~");
-    std::fs::write(&tmp, data)?;
+    // The player's own files keep the drive of the program as `%DRIVE%`, so the folder can be moved.
+    match std::str::from_utf8(data) {
+        Ok(text) if crate::portable::packs(path) => std::fs::write(&tmp, crate::portable::pack(path, text).as_bytes())?,
+        _ => std::fs::write(&tmp, data)?,
+    }
     std::fs::rename(&tmp, path)
 }
 
@@ -765,6 +808,28 @@ mod tests {
     fn a_portable_or_ini_dir_setup_ignores_the_system_folders() {
         let p = Paths::resolve(Some("/x".into()));
         assert_eq!(p.skins_dirs(), [PathBuf::from("/x/skins")]);
+    }
+
+    #[test]
+    fn the_first_run_beside_the_program_takes_the_players_files_along_and_leaves_the_rest() {
+        let base = std::env::temp_dir().join(format!("tr3wave-portable-{}", std::process::id()));
+        let (from, to) = (base.join("system"), base.join("beside"));
+        std::fs::create_dir_all(&from).unwrap();
+        std::fs::create_dir_all(from.join("skins")).unwrap();
+        std::fs::create_dir_all(&to).unwrap();
+        for f in ["tr3wave.ini", "tr3wave.m3u8", "history.txt", "tr3wave.q1", "notes.txt"] {
+            std::fs::write(from.join(f), f).unwrap();
+        }
+        std::fs::write(to.join("history.txt"), "newer").unwrap();
+        assert!(writable(&to) && !to.join(".tr3wave-write-test").exists(), "the probe leaves nothing");
+        copy_own_files(&from, &to);
+        assert_eq!(std::fs::read_to_string(to.join("tr3wave.ini")).unwrap(), "tr3wave.ini");
+        assert!(to.join("tr3wave.m3u8").is_file() && to.join("tr3wave.q1").is_file());
+        assert!(!to.join("notes.txt").exists() && !to.join("skins").exists(), "only the player's own files");
+        assert_eq!(std::fs::read_to_string(to.join("history.txt")).unwrap(), "newer", "nothing is overwritten");
+        assert!(from.join("tr3wave.ini").is_file(), "the system's copy stays");
+        assert!(!writable(&base.join("no").join("such")), "a folder that is not there cannot be written to");
+        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]

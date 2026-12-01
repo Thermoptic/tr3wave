@@ -125,10 +125,25 @@ MP3, FLAC, Ogg Vorbis, WAV, AAC/M4A and more through Symphonia; Opus, tracker mo
 when the `libopus`, `libopenmpt` libraries and a SoundFont are there. ReplayGain, an equalizer
 with presets, crossfade, playlists (`.m3u`, `.m3u8`, `.pls`) and CUE sheets.
 
+## Portable
+
+tr3wave is portable: everything it keeps (settings, theme, the folders you added, the playlist,
+bookmarks, history) is written to files **beside `tr3wave.exe`**. Copy the whole folder to a
+memory stick and it remembers everything in another computer. The first time it runs beside its
+own folder it takes along what an earlier version kept in `%APPDATA%	r3wave` (that copy is left
+as it was).
+
+- Paths on the same drive as the program are kept without the drive letter, so a music folder
+  that sits on the memory stick is found again when the stick gets another letter.
+- Music on another drive is kept with its real path, and is found only where that drive is.
+- If the folder cannot be written to (a program folder of the system), the settings are kept in
+  `%APPDATA%	r3wave` as before. Start with `/INIDIR=<folder>` to use any other folder, for a test
+  copy that leaves yours alone.
+
 ## Settings files
 
-Kept in `%APPDATA%\tr3wave` (`tr3wave.ini`, the playlist `tr3wave.m3u8`). Start with
-`/INIDIR=<folder>` to use another folder, for a test copy that leaves yours alone.
+Kept beside the program: `tr3wave.ini`, the playlist `tr3wave.m3u8`, `bookmarks.m3u8`,
+`history.txt` and the equalizer presets `tr3wave.q1`.
 
 ## Build
 

@@ -70,7 +70,7 @@ impl Scanned {
 
     /// A missing file is no scans.
     pub fn load(path: &Path) -> Scanned {
-        Scanned::parse(&std::fs::read_to_string(path).unwrap_or_default())
+        Scanned::parse(&crate::portable::read_text(path).unwrap_or_default())
     }
 
     /// Writes the whole store; a crash midway leaves the old file.
@@ -79,7 +79,7 @@ impl Scanned {
             std::fs::create_dir_all(dir)?;
         }
         let tmp = path.with_extension("txt.tmp");
-        std::fs::write(&tmp, self.to_text())?;
+        std::fs::write(&tmp, crate::portable::pack(path, &self.to_text()).as_ref())?;
         std::fs::rename(&tmp, path)
     }
 

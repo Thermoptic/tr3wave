@@ -283,7 +283,7 @@ impl FolderTree {
     /// The folders kept in `file`, one to a line: how they were kept before
     /// the groups, and still read when the ini file has no tree yet.
     pub fn load(file: &Path) -> FolderTree {
-        let text = std::fs::read_to_string(file).unwrap_or_default();
+        let text = tr3wave_core::portable::read_text(file).unwrap_or_default();
         let lines: Vec<String> = text.lines().map(str::trim).filter(|l| !l.is_empty()).map(|l| format!("folder|0||{l}")).collect();
         FolderTree::from_lines(&lines)
     }

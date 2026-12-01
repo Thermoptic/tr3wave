@@ -62,11 +62,11 @@ impl History {
     /// Reads `path`, compacting it when it has grown past twice the limit.
     /// A missing file is an empty history.
     pub fn load(path: &Path, limit: usize) -> History {
-        let text = std::fs::read_to_string(path).unwrap_or_default();
+        let text = crate::portable::read_text(path).unwrap_or_default();
         let h = History::parse(&text, limit);
         if text.lines().count() > 2 * h.limit {
             let all: String = h.plays.iter().map(Played::line).collect();
-            if let Err(e) = std::fs::write(path, all) {
+            if let Err(e) = std::fs::write(path, crate::portable::pack(path, &all).as_ref()) {
                 log::warn!("cannot compact {}: {e}", path.display());
             }
         }
@@ -120,7 +120,7 @@ fn append(path: &Path, line: &str) -> std::io::Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    std::fs::OpenOptions::new().create(true).append(true).open(path)?.write_all(line.as_bytes())
+    std::fs::OpenOptions::new().create(true).append(true).open(path)?.write_all(crate::portable::pack(path, line).as_bytes())
 }
 
 #[cfg(test)]

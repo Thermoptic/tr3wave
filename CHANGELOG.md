@@ -19,6 +19,11 @@ All notable changes to tr3wave are documented here. The format follows
 
 ### Added
 
+- **Portable**: settings, lists and the playlist are kept beside `tr3wave.exe`, so the folder can be
+  moved to a memory stick with everything it remembers. The first run takes along what was kept in
+  `%APPDATA%	r3wave`. Paths on the drive of the program are kept without the drive letter
+  (`%DRIVE%`), so they are found again when the drive gets another letter. Where the program's
+  folder cannot be written to, the system's folder is used as before.
 - Tab moves the selection with a quick animation (about a quarter of a second): the mark drains from one
   column towards the other side while it fills the other column from its near edge, like water poured
   between two vessels.

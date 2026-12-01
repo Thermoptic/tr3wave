@@ -122,6 +122,8 @@ pub fn sniff(text: &str) -> Option<PlaylistFormat> {
 pub fn read_file(path: &Path) -> io::Result<Vec<Item>> {
     let bytes = std::fs::read(path)?;
     let text = decode_lossy(&bytes);
+    // The player's own playlist keeps the drive of the program as `%DRIVE%`.
+    let text = crate::portable::unpack(&text).into_owned();
     let format = PlaylistFormat::from_path(path).or_else(|| sniff(&text)).unwrap_or(PlaylistFormat::M3u);
     Ok(parse(&text, format, path.parent()))
 }

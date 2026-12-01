@@ -178,7 +178,7 @@ impl Library {
 
     /// A missing file is an empty library.
     pub fn load(path: &Path) -> Library {
-        Library::parse(&std::fs::read_to_string(path).unwrap_or_default())
+        Library::parse(&crate::portable::read_text(path).unwrap_or_default())
     }
 
     /// Writes the whole library; a crash midway leaves the old file.
@@ -187,7 +187,7 @@ impl Library {
             std::fs::create_dir_all(dir)?;
         }
         let tmp = path.with_extension("txt.tmp");
-        std::fs::write(&tmp, self.to_text())?;
+        std::fs::write(&tmp, crate::portable::pack(path, &self.to_text()).as_ref())?;
         std::fs::rename(&tmp, path)
     }
 
