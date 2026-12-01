@@ -66,7 +66,7 @@ impl FileInfo {
         y = labels(&mut form, y + 4, rows.iter().filter(|(k, _)| !is_field(k)), FIELD_W);
         let cover = form.add(Rect::new(COVER_X, top, COVER, COVER), Widget::Image { image: shown(&path), note: "No cover".into() });
         let by = top + COVER + 8;
-        button(&mut form, COVER_X, by, "Change…", Act::ChangeCover, false);
+        button(&mut form, COVER_X, by, "Change", Act::ChangeCover, false);
         button(&mut form, W - 10 - BUTTON.0, by, "Remove", Act::RemoveCover, false);
         let y = y.max(by + BUTTON.1) + 8;
         let status = form.add(Rect::new(10, y, W - 20, ROW_H), Widget::Label { text: String::new(), dim: false });

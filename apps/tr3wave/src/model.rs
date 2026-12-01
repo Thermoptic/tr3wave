@@ -609,7 +609,7 @@ impl Model {
         self.status.stream_title = None;
         self.status.stream_name = None;
         if self.sources.of_now(&loc).slow() {
-            self.flash("CONNECTING…");
+            self.flash("CONNECTING");
         }
         self.engine.send(EngineCmd::Open { id, location: loc, start_ms });
         self.pl_dirty += 1;

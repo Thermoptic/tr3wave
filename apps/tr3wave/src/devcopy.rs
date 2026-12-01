@@ -201,7 +201,7 @@ fn status_text(state: &CopyState, files: usize) -> String {
             1 => "1 file in the playlist.".into(),
             n => format!("{n} files in the playlist."),
         },
-        CopyState::Running { cancel, .. } if cancel.load(Ordering::Relaxed) => "Stopping after the file under way…".into(),
+        CopyState::Running { cancel, .. } if cancel.load(Ordering::Relaxed) => "Stopping after the file under way".into(),
         CopyState::Running { done, total, .. } => format!("Copying: {done} of {total} files"),
         CopyState::Finished(s) => {
             let mut text = if s.cancelled {
@@ -271,7 +271,7 @@ impl CopyPanel {
         let path = form.add(Rect::new(pad, 118, inner - browse - 8, 38), Widget::Input { text: dir.clone(), cursor: dir.chars().count() });
         form.add(
             Rect::new(w - pad - browse, 118, browse, 38),
-            Widget::Button { label: "Browse…".into(), action: Act::CopyBrowse, default: false },
+            Widget::Button { label: "Browse".into(), action: Act::CopyBrowse, default: false },
         );
         form.add(Rect::new(pad, 180, inner, 16), Widget::Label { text: "FILE NAMES".into(), dim: true });
         let mode = model.settings().copy_naming.clamp(0, 2) as usize;

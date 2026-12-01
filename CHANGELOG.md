@@ -8,7 +8,7 @@ All notable changes to tr3wave are documented here. The format follows
 
 ### Changed
 
-- The menus (the main menus and the right-click menus) no longer end their items with three dots.
+- The menus (the main menus and the right-click menus) no longer end their items with three dots, and nor do the buttons (Browse, Change) and the status texts.
 - JetBrains Mono, the typeface that comes with the program, is the default typeface of the window
   (a settings file that names another typeface keeps it).
 - The row numbers of the playlist have two digits: 01 to 09.
