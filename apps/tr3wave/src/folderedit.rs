@@ -20,16 +20,12 @@ pub struct FolderEditor {
     bookmarks: usize,
     /// The box that shows or hides the History folder.
     history: usize,
-    /// The box that shows or hides the folder of the playlists, and the note that says why it cannot be ticked.
+    /// The box that shows or hides the folder of the playlists; grey, with its line saying why, until there is a location.
     #[cfg_attr(not(test), allow(dead_code))] // read by the tests
     playlists: usize,
-    #[cfg_attr(not(test), allow(dead_code))]
-    playlists_note: usize,
-    /// The box that shows or hides the PortableMusic folder, and the note that says why it cannot be ticked.
+    /// The box that shows or hides the PortableMusic folder; grey, with its line saying why, until there is music in it.
     #[cfg_attr(not(test), allow(dead_code))]
     portable: usize,
-    #[cfg_attr(not(test), allow(dead_code))]
-    portable_note: usize,
     /// The PortableMusic folder beside the program, and whether it has music in it.
     music_dir: Option<std::path::PathBuf>,
     music: bool,
@@ -212,36 +208,25 @@ impl FolderEditor {
         let history_on = model.library.tree.items.iter().any(Item::is_history);
         let history = switch(&mut form, 1, "History folder", "What you played lately", history_on, Act::ShowHistory);
         let playlists_on = have_dir && model.library.tree.items.iter().any(|i| is_playlist_folder(i, &playlist_dir));
-        let playlists =
-            switch(&mut form, 2, "Playlist folder", "My Playlists: the folder of your saved playlists", playlists_on, Act::ShowPlaylists);
+        let playlists_desc = if have_dir {
+            "My Playlists: the folder of your saved playlists"
+        } else {
+            "Needs a Default Playlist Location (Preferences > Media Library)"
+        };
+        let playlists = switch(&mut form, 2, "Playlist folder", playlists_desc, playlists_on, Act::ShowPlaylists);
         form.set_disabled(playlists, !have_dir);
         let music_dir = model.portable_dir.clone();
         let music = music_dir.as_deref().is_some_and(tr3wave_core::portable::has_music);
         let portable_on = model.library.tree.items.iter().any(Item::is_portable);
-        let portable = switch(
-            &mut form,
-            3,
-            "Portable Music folder",
-            "PortableMusic, beside tr3wave.exe: music that travels with the player",
-            portable_on,
-            Act::ShowPortable,
-        );
+        let portable_desc = if music || portable_on {
+            "The PortableMusic folder next to tr3wave.exe: music that travels with the player"
+        } else {
+            "Add music to the PortableMusic folder next to tr3wave.exe to enable this"
+        };
+        let portable = switch(&mut form, 3, "Portable Music folder", portable_desc, portable_on, Act::ShowPortable);
         form.set_disabled(portable, !(music || portable_on));
-        let y = y + 4 * ROW_CARD + 6;
-        let playlists_note = form.add(
-            Rect::new(pad, y, cw, 20),
-            Widget::Label { text: "First set a Default Playlist Location under Preferences > Media Library.".into(), dim: true },
-        );
-        form.set_hidden(playlists_note, have_dir);
-        let portable_note = form.add(
-            Rect::new(pad, y + 22, cw, 20),
-            Widget::Label {
-                text: "Put music in the PortableMusic folder beside tr3wave.exe and restart to use the Portable Music folder.".into(),
-                dim: true,
-            },
-        );
-        form.set_hidden(portable_note, music || portable_on);
-        let by = y + 58;
+        let y = y + 4 * ROW_CARD;
+        let by = y + 20;
         button(&mut form, WIDTH - 3 * BUTTON.0 - 22, by, "Apply", Act::Apply, false);
         button(&mut form, WIDTH - 2 * BUTTON.0 - 16, by, "OK", Act::Ok, true);
         button(&mut form, WIDTH - BUTTON.0 - 10, by, "Cancel", Act::Close, false);
@@ -254,9 +239,7 @@ impl FolderEditor {
             bookmarks,
             history,
             playlists,
-            playlists_note,
             portable,
-            portable_note,
             music_dir,
             music,
             playlist_dir,
@@ -529,6 +512,14 @@ impl FolderEditor {
 mod tests {
     use super::*;
 
+    /// The line under the name of switch `i`.
+    fn desc_of(e: &FolderEditor, i: usize) -> String {
+        match e.form.widget(i) {
+            Widget::Switch { desc, .. } => desc.clone(),
+            _ => String::new(),
+        }
+    }
+
     fn folder(name: &str, child: bool) -> Item {
         Item::Folder { path: format!("/m/{name}"), name: String::new(), child }
     }
@@ -689,7 +680,7 @@ mod tests {
         let mut p = Panel::open(PanelKind::FolderEditor, &m);
         let Panel::Folders(e) = &mut p else { panic!() };
         assert!(e.form.is_disabled(e.playlists), "greyed out with no location");
-        assert!(e.form.is_shown(e.playlists_note), "and the note says why");
+        assert!(desc_of(e, e.playlists).contains("Needs a Default Playlist Location"), "and its line says why");
         let r = e.form.rect(e.playlists);
         assert_eq!(e.form.mouse_down(r.x + 4, r.y + 8, false), Event::None, "a press does nothing");
         assert!(!e.items.iter().any(|i| is_playlist_folder(i, "D:/Playlists")));
@@ -699,7 +690,7 @@ mod tests {
         m.settings_mut().playlist_dir = dir.to_string_lossy().into_owned();
         let mut p = Panel::open(PanelKind::FolderEditor, &m);
         let Panel::Folders(e) = &mut p else { panic!() };
-        assert!(!e.form.is_disabled(e.playlists) && !e.form.is_shown(e.playlists_note), "ready, and the note is gone");
+        assert!(!e.form.is_disabled(e.playlists) && desc_of(e, e.playlists).starts_with("My Playlists"), "ready, with its own line");
         let r = e.form.rect(e.playlists);
         let ev = e.form.mouse_down(r.x + 4, r.y + 8, false);
         assert_eq!(ev, Event::Toggled(Act::ShowPlaylists, true));
@@ -782,11 +773,11 @@ mod tests {
         // No music: the box is grey and says why.
         let e = editor(&m);
         assert!(e.form.is_disabled(e.portable), "grey without music");
-        assert!(e.form.is_shown(e.portable_note), "with the reason");
+        assert!(desc_of(&e, e.portable).starts_with("Add music"), "with the reason");
         // Music in it: the box can be ticked, and the folder joins the list, last.
         std::fs::write(dir.join("a.mp3"), b"x").unwrap();
         let mut e = editor(&m);
-        assert!(!e.form.is_disabled(e.portable) && !e.form.is_shown(e.portable_note));
+        assert!(!e.form.is_disabled(e.portable) && desc_of(&e, e.portable).starts_with("The PortableMusic folder"));
         assert!(e.handle(Event::Toggled(Act::ShowPortable, true), &mut m));
         assert_eq!(e.items.last().map(Item::is_portable), Some(true));
         assert_eq!(FolderEditor::row_text(&e.items, e.items.len() - 1), format!("{ROW_FOLDER}PortableMusic   (Portable music folder)"));

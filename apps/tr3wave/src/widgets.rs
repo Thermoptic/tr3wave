@@ -592,6 +592,7 @@ impl<A: Copy + PartialEq> Form<A> {
     }
 
     /// Hides control `i`, or shows it again.
+    #[allow(dead_code)]
     pub fn set_hidden(&mut self, i: usize, hide: bool) {
         self.hidden[i] = hide;
     }
