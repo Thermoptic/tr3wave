@@ -1499,7 +1499,7 @@ impl Model {
             C::Preferences => self.ui.push(UiReq::Panel(PanelKind::Preferences)),
             C::About => {
                 let text = format!(
-                    "{}\n\nA Winamp-style audio player for macOS, Linux and Windows, written in Rust.\nDecoding by Symphonia.\n\nConfig: {}",
+                    "{}\n\nPlays your music. That is the whole trick.\nNo accounts, no ads, no cloud, no \"because you listened to...\".\nJust the files you already own, like it is 1999, with better corners.\n\nFree and open source, made in 2026 by Thermoptic Software.\nhttps://thermoptic.github.io/tr3wave/\n\nConfig: {}",
                     crate::edition::title(),
                     self.config.path().display()
                 );

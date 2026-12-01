@@ -8,6 +8,8 @@ All notable changes to tr3wave are documented here. The format follows
 
 ### Changed
 
+- The About text: the version, a short joke, that it is free and open source, made in 2026 by Thermoptic
+  Software, and the address of the home page.
 - The menus (the main menus and the right-click menus) no longer end their items with three dots, and nor do the buttons (Browse, Change) and the status texts.
 - JetBrains Mono, the typeface that comes with the program, is the default typeface of the window
   (a settings file that names another typeface keeps it).
