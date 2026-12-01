@@ -64,7 +64,7 @@ impl FolderTree {
 
     /// Draws both lists into the frame, in the places `at.panes` gives.
     #[allow(clippy::too_many_arguments)]
-    pub fn draw_shell(&self, frame: &mut Bitmap, font: &mut Font, icons: &Icons, pct: i32, at: Place, playing: Option<&str>, active: bool) {
+    pub fn draw_shell(&self, frame: &mut Bitmap, font: &mut Font, icons: &Icons, pct: i32, at: Place, playing: Option<&str>, shown: f32) {
         let p = Parts::new(at, false);
         let mut texts: Vec<Text> = Vec::new();
         let text_y = |row: Rect| row.y + (row.h - crate::pen::size()) / 2 - 1;
@@ -161,8 +161,12 @@ impl FolderTree {
             let e = &self.entries[n];
             let row = rect(t.rows.x, t.rows.y + (n - scroll) as i32 * p.row_h, t.rows.w, p.row_h);
             // The column that has not the keys keeps its mark but does not show it.
-            if self.selected[n] && active {
-                let s = on_screen(pct, rect(row.x, row.y + 1, row.w, row.h - 2));
+            if self.selected[n] && shown > 0.0 {
+                let mut s = on_screen(pct, rect(row.x, row.y + 1, row.w, row.h - 2));
+                // While the mark moves to the other column it drains towards the right edge.
+                let kept = ((s.w as f32 * shown.min(1.0)).round() as i32).max(1);
+                s.x += s.w - kept;
+                s.w = kept;
                 // A soft tint, no edge.
                 gfx::fill_round(frame, s.x, s.y, s.w, s.h, screen(pct, RADIUS_BUTTON), ACCENT_SOFT());
             }

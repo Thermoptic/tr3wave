@@ -379,6 +379,9 @@ pub struct Content<'a> {
     pub is_playing: bool,
     /// Which column has the keyboard: only that column shows its selected rows.
     pub focus: Focus,
+    /// How much of the selected rows each column shows (middle, playlist) while Tab moves the mark
+    /// from one to the other; None when it is at rest and the column with the keys shows all.
+    pub tab: Option<(f32, f32)>,
     /// The playlist row that tracks carried over it would go in front of.
     pub drop_at: Option<usize>,
     /// A menu that is open, drawn on top of everything.
@@ -415,6 +418,7 @@ impl<'a> Content<'a> {
             pl_view,
             is_playing: false,
             focus: Focus::Library,
+            tab: None,
             drop_at: None,
             menu: None,
             cols: (0, 0),
@@ -436,6 +440,25 @@ pub enum Focus {
     #[default]
     Library,
     Playlist,
+}
+
+/// How long the mark takes to move from one column to the other when Tab is pressed.
+pub const TAB_SECS: f32 = 0.26;
+
+/// How much of the selected rows the middle column and the playlist show `t` (0 to 1) of the way
+/// through the move: the column it leaves drains towards the other side while the one it enters fills
+/// from the near edge, a little later, as water poured from one vessel into the next.
+pub fn tab_fractions(to_playlist: bool, t: f32) -> (f32, f32) {
+    let ease = |x: f32| {
+        let x = x.clamp(0.0, 1.0);
+        x * x * (3.0 - 2.0 * x)
+    };
+    let (drain, fill) = (1.0 - ease(t / 0.75), ease((t - 0.25) / 0.75));
+    if to_playlist {
+        (drain, fill)
+    } else {
+        (fill, drain)
+    }
 }
 
 /// `r` in screen pixels at `pct` percent: edges are rounded, not sizes, so
@@ -533,19 +556,9 @@ pub fn render(w: i32, h: i32, pct: i32, font: &mut Font, icons: &Icons, c: &Cont
     crate::pen::set_size(player_px);
     shellbar::draw(&mut frame, font, icons, pct, l.bar, c.bar, c.seeking);
     crate::pen::set_size(window_px);
-    c.tree.draw_shell(&mut frame, font, icons, pct, l.tree_place(), c.playing, c.focus == Focus::Library);
-    shellplaylist::draw(
-        &mut frame,
-        font,
-        icons,
-        pct,
-        l.playlist_panel(),
-        c.playlist,
-        c.pl_view,
-        c.is_playing,
-        c.drop_at,
-        c.focus == Focus::Playlist,
-    );
+    let (mid, pl) = c.tab.unwrap_or(if c.focus == Focus::Library { (1.0, 0.0) } else { (0.0, 1.0) });
+    c.tree.draw_shell(&mut frame, font, icons, pct, l.tree_place(), c.playing, mid);
+    shellplaylist::draw(&mut frame, font, icons, pct, l.playlist_panel(), c.playlist, c.pl_view, c.is_playing, c.drop_at, pl);
     if let (Some(f), Some(bar), Some(button)) = (c.find, l.find_bar(), l.find_button()) {
         draw_find(&mut frame, font, pct, bar, button, f);
     }
@@ -903,6 +916,40 @@ mod tests {
         assert!(light_mode > 10 && dark_mode > 10 && windowed > 10, "all of them are drawn");
         assert_ne!(light_mode, dark_mode, "the moon and the sun are different pictures");
         assert_ne!(windowed, full_screen, "and so are the way in and the way back");
+    }
+
+    #[test]
+    fn the_mark_drains_from_one_column_while_it_fills_the_other() {
+        assert_eq!(tab_fractions(true, 0.0), (1.0, 0.0), "at the start the middle column has it");
+        assert_eq!(tab_fractions(true, 1.0), (0.0, 1.0), "at the end the playlist has it");
+        assert_eq!(tab_fractions(false, 0.0), (0.0, 1.0));
+        assert_eq!(tab_fractions(false, 1.0), (1.0, 0.0));
+        let (mid, pl) = tab_fractions(true, 0.4);
+        assert!(mid > 0.0 && mid < 1.0 && pl > 0.0 && pl < 1.0, "half way both show a part: {mid} {pl}");
+        let mut last = (1.0, 0.0);
+        for k in 1..=20 {
+            let now = tab_fractions(true, k as f32 / 20.0);
+            assert!(now.0 <= last.0 && now.1 >= last.1, "it only drains and fills");
+            last = now;
+        }
+    }
+
+    #[test]
+    fn half_way_the_playlist_mark_fills_from_its_left_edge() {
+        let mut pl = Playlist::new();
+        for i in 0..3 {
+            pl.push(tr3wave_core::playlist::Entry::new(format!("/m/{i}.mp3")));
+        }
+        pl.select_only(1);
+        let (tree, view, bar) = (FolderTree::default(), PlView::default(), BarView::idle());
+        let mut font = Font::load("Segoe UI");
+        let l = Layout::new(MIN_SIZE.0, MIN_SIZE.1);
+        let rows = shellplaylist::PlLayout::new(l.playlist_panel()).rows;
+        let y = rows.y + ROW_H_PLAYLIST + ROW_H_PLAYLIST / 2;
+        let content = Content { focus: Focus::Playlist, tab: Some((0.5, 0.5)), ..Content::new(&bar, &tree, &pl, &view) };
+        let frame = render(MIN_SIZE.0, MIN_SIZE.1, 100, &mut font, &Icons::new(), &content);
+        assert_eq!(frame.get(rows.x + 3, y), Some(ACCENT_SOFT()), "the left end is filled");
+        assert_ne!(frame.get(rows.x + rows.w - 4, y), Some(ACCENT_SOFT()), "the right end is not yet");
     }
 
     #[test]

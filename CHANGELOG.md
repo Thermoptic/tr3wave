@@ -19,6 +19,9 @@ All notable changes to tr3wave are documented here. The format follows
 
 ### Added
 
+- Tab moves the selection with a quick animation (about a quarter of a second): the mark drains from one
+  column towards the other side while it fills the other column from its near edge, like water poured
+  between two vessels.
 - Three themes with the colours of Base16 schemes, in the style of tr3wave: **Dracula**,
   **Frappe** (Catppuccin Frappe, dark) and **Latte** (Catppuccin Latte, light). They keep
   the gradient accent, running from the scheme's orange to its pink or mauve.

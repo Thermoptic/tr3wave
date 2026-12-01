@@ -112,6 +112,7 @@ pub fn run(opts: &Options) -> Result<(), String> {
         pl_seen: 0,
         dropped: Vec::new(),
         find: None,
+        tab_anim: None,
     };
     let result = event_loop.run_app(&mut app).map_err(|e| e.to_string());
     let _ = std::fs::remove_file(&socket);
@@ -173,6 +174,8 @@ struct ShellWindow {
     dropped: Vec<std::path::PathBuf>,
     /// The search bar (J) at the foot of a column, when one is open.
     find: Option<Find>,
+    /// Tab pressed: when, and whether the mark is on its way to the playlist.
+    tab_anim: Option<(Instant, bool)>,
 }
 
 /// Where the window has not been kept yet.
@@ -252,6 +255,7 @@ impl ShellWindow {
             self.model.library.tree.focus_left(false);
             // The row marked last is still the one; with none, the top one.
             self.model.library.tree.mark_first_if_none();
+            self.tab_anim = Some((Instant::now(), false));
         } else {
             self.focus = Focus::Playlist;
             if !self.model.playlist.is_empty() && self.model.playlist.selected_indices().is_empty() {
@@ -259,6 +263,7 @@ impl ShellWindow {
                 self.model.playlist.cursor = 0;
                 self.pl.anchor = 0;
             }
+            self.tab_anim = Some((Instant::now(), true));
         }
         self.redraw();
     }
@@ -641,6 +646,14 @@ impl ShellWindow {
         if w == 0 || h == 0 {
             return; // minimised
         }
+        // The mark on its way from one column to the other.
+        let tab = self.tab_anim.and_then(|(at, to_playlist)| {
+            let t = at.elapsed().as_secs_f32() / shell::TAB_SECS;
+            (t < 1.0).then(|| shell::tab_fractions(to_playlist, t))
+        });
+        if tab.is_none() {
+            self.tab_anim = None;
+        }
         let view = BarView::of(&self.model);
         let playing = self.model.playlist.current_entry().map(|e| e.location.clone());
         let path = self.model.library.tree.path_text();
@@ -657,6 +670,7 @@ impl ShellWindow {
             find: self.find.as_ref(),
             is_playing: self.model.state() == PlayState::Playing,
             focus: self.focus,
+            tab,
             menu: self.menu.as_ref(),
             cols: (self.model.settings().shell_tree_w, self.model.settings().shell_contents_w),
             sizes: (self.model.settings().menu_font_px, self.model.settings().window_font_px, self.model.settings().player_font_px),
@@ -677,6 +691,9 @@ impl ShellWindow {
             Scale::ONE.present(&frame, buf, w as usize, h as usize);
             crate::gfx::round_corners(buf, w as usize, h as usize, radius);
         });
+        if tab.is_some() {
+            self.redraw();
+        }
     }
 
     /// Which edge or corner of the window the mouse is at, to drag the size by. None when maximized.

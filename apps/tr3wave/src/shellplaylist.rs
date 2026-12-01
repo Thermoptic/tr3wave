@@ -347,7 +347,7 @@ pub fn draw(
     view: &PlView,
     playing: bool,
     drop_at: Option<usize>,
-    active: bool,
+    reveal: f32,
 ) {
     let l = PlLayout::new(panel);
     let page = l.page();
@@ -384,10 +384,12 @@ pub fn draw(
         let row = Rect::new(l.rows.x, l.rows.y + k as i32 * ROW_H_PLAYLIST, l.rows.w, ROW_H_PLAYLIST);
         let pill = on_screen(pct, Rect::new(row.x, row.y + 1, row.w, row.h - 2));
         // While searching, the tint marks the pick; else the rows selected.
-        let marked = if view.find.is_some() { view.find_target() == Some(n) } else { e.selected && active };
+        let marked = if view.find.is_some() { view.find_target() == Some(n) } else { e.selected && reveal > 0.0 };
         if marked {
             // A soft tint, no edge.
-            gfx::fill_round(frame, pill.x, pill.y, pill.w, pill.h, screen(pct, RADIUS_BUTTON), ACCENT_SOFT());
+            // While the mark moves in from the other column it fills from the left edge.
+            let kept = if view.find.is_some() { pill.w } else { ((pill.w as f32 * reveal.min(1.0)).round() as i32).max(1) };
+            gfx::fill_round(frame, pill.x, pill.y, kept, pill.h, screen(pct, RADIUS_BUTTON), ACCENT_SOFT());
         }
         let now = pl.current() == Some(n);
         let ink = if now { ACCENT() } else { TEXT() };
@@ -496,7 +498,7 @@ mod tests {
         let mut draw_it = |sort| {
             let mut f = Bitmap::new(560, 400, PANEL());
             let view = PlView { sort, ..PlView::default() };
-            draw(&mut f, &mut font, &icons, 100, panel, &pl, &view, false, None, true);
+            draw(&mut f, &mut font, &icons, 100, panel, &pl, &view, false, None, 1.0);
             f
         };
         let plain = draw_it(None);
