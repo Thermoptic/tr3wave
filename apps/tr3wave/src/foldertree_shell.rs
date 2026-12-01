@@ -183,7 +183,12 @@ impl FolderTree {
             icon_at(frame, icons, pct, icon, row.x + 8, row, 18, ink);
             let name_x = row.x + 8 + 18 + 8;
             let date_w = cols.iter().find(|c| c.0 == SortBy::Date).map_or(0, |c| c.2);
-            let name_w = (row.w - (name_x - row.x) - date_w - 6).max(0);
+            let mut name_w = (row.w - (name_x - row.x) - date_w - 6).max(0);
+            // The name goes on as far as the date begins, not to the edge of the column the date is in.
+            if let (Some(&(_, dx, dw)), Some(m)) = (cols.iter().find(|c| c.0 == SortBy::Date), e.modified) {
+                let date_left = dx + dw - 8 - text_width(font, &date_text(m), pct);
+                name_w = name_w.max(date_left - 12 - name_x);
+            }
             let shown = if e.up {
                 ".."
             } else if self.hide_ext {

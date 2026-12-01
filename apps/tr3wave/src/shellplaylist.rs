@@ -401,7 +401,13 @@ pub fn draw(
             texts.push((row.x + 8, text_y(row), format!("{:02}", n + 1), DIM(), (row.x + 8, 24), false));
         }
         let length = e.length_ms.map(format_duration_ms).unwrap_or_default();
-        texts.push((title_x, text_y(row), e.display.clone(), ink, (title_x, title_w), false));
+        // The name goes on as far as the time begins, not to the edge of the column the time is in.
+        let name_w = if length.is_empty() {
+            time_x + time_w - title_x
+        } else {
+            (time_x + time_w - text_width(font, &length, pct) - 12 - title_x).max(title_w)
+        };
+        texts.push((title_x, text_y(row), e.display.clone(), ink, (title_x, name_w), false));
         texts.push((time_x, text_y(row), length, DIM(), (time_x, time_w), true));
         if let Some((dx, dw)) = cols.modified {
             texts.push((dx, text_y(row), view.modified(&e.location), DIM(), (dx, dw), true));
@@ -656,5 +662,28 @@ mod tests {
         view.clear_find();
         assert_eq!(view.rows(pl.len()), 12, "the whole list is back");
         assert_eq!(view.row_at(&l, pl.len(), l.rows.x + 5, l.rows.y + 2), Some(0));
+    }
+
+    #[test]
+    fn a_long_name_goes_on_until_the_time_begins() {
+        let mut font = Font::load("JetBrains Mono");
+        let icons = Icons::new();
+        let panel = Rect::new(0, 0, 560, 400);
+        let l = PlLayout::new(panel);
+        let mut pl = Playlist::new();
+        let mut e = Entry::new("/music/long.mp3".to_string());
+        e.display = "W".repeat(200);
+        e.length_ms = Some(253_000);
+        pl.push(e);
+        let mut f = Bitmap::new(560, 400, PANEL());
+        draw(&mut f, &mut font, &icons, 100, panel, &pl, &PlView::default(), false, None, 1.0);
+        let cols = PlColumns::new(l.rows, crate::pen::size());
+        let (title_x, title_w) = cols.name;
+        let row = l.rows.y + ROW_H_PLAYLIST / 2;
+        // The old edge of the name column and the start of the time: the name reaches past the first.
+        let (old_end, time_text) = (title_x + title_w, cols.time.0 + cols.time.1 - font.width("4:13", crate::pen::size() as u32));
+        let ink = |from: i32, to: i32| (from..to).any(|x| (row - 5..row + 5).any(|y| f.get(x, y).is_some_and(|p| p != PANEL())));
+        assert!(ink(old_end + 2, old_end + 14), "the name goes on past where the column ends");
+        assert!(!ink(time_text - 11, time_text - 1), "and stops a little before the time");
     }
 }
