@@ -182,7 +182,7 @@ settings! {
     /// pixels, as dragged; 0 leaves it to the window's width.
     shell_tree_w: i32 = 0,
     /// The typeface of the whole window (a family name the system has).
-    font_family: String = "Segoe UI".to_string(),
+    font_family: String = "JetBrains Mono".to_string(),
     /// The colours of the window and its dialogs: the name of one of the themes.
     theme: String = "tr3wave".to_string(),
     /// The size of the text, in dialog pixels: the menu bar, the toolbar and

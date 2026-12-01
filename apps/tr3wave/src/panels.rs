@@ -1251,6 +1251,8 @@ pub(crate) mod tests {
     #[test]
     fn the_font_page_lists_the_typefaces_the_system_has_and_the_pick_is_kept_on_ok() {
         let mut m = songs(&[]);
+        // The window's own typeface at the top of the list, so the rows to press are in view.
+        m.settings_mut().font_family = "Segoe UI".into();
         let mut p = Panel::open(PanelKind::Preferences, &m);
         let Panel::Prefs(pr) = &p else { unreachable!() };
         let names: Vec<&str> = pr.fonts.iter().map(|(n, _)| n.as_str()).collect();

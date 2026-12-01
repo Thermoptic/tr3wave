@@ -8,6 +8,8 @@ All notable changes to tr3wave are documented here. The format follows
 
 ### Changed
 
+- JetBrains Mono, the typeface that comes with the program, is the default typeface of the window
+  (a settings file that names another typeface keeps it).
 - The row numbers of the playlist have two digits: 01 to 09.
 - The Modified column, in the folder list and in the playlist, shows the date only, not the time of day.
 - Only the column that has the keys shows its selected rows. Tab and a click move the mark to the
