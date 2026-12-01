@@ -8,6 +8,7 @@ All notable changes to tr3wave are documented here. The format follows
 
 ### Changed
 
+- The row numbers of the playlist have two digits: 01 to 09.
 - The Modified column, in the folder list and in the playlist, shows the date only, not the time of day.
 - Only the column that has the keys shows its selected rows. Tab and a click move the mark to the
   other column: the row marked there last is shown again, or the top row if none was.

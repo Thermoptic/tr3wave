@@ -396,7 +396,7 @@ pub fn draw(
             let s = on_screen(pct, Rect::new(row.x + 8, row.y + (row.h - 16) / 2, 16, 16));
             icons.draw(frame, if playing { Icon::Volume } else { Icon::Note }, s.x, s.y, s.w, ACCENT());
         } else {
-            texts.push((row.x + 8, text_y(row), (n + 1).to_string(), DIM(), (row.x + 8, 24), false));
+            texts.push((row.x + 8, text_y(row), format!("{:02}", n + 1), DIM(), (row.x + 8, 24), false));
         }
         let length = e.length_ms.map(format_duration_ms).unwrap_or_default();
         texts.push((title_x, text_y(row), e.display.clone(), ink, (title_x, title_w), false));
