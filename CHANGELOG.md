@@ -19,6 +19,13 @@ All notable changes to tr3wave are documented here. The format follows
 
 ### Added
 
+- **PortableMusic folder**: beside `tr3wave.exe` the player makes a folder `PortableMusic` with a note,
+  `put_music_here.txt`. Music (or folders of it) put there shows up by itself as a folder called
+  PortableMusic at the foot of the left column when the player starts, read from the folder the
+  player lives in, so the music travels with the player on a USB stick. Under Tools > Folders and
+  groups it is a row like the others (it can be renamed, not moved to another path) and a switch
+  "Portable Music folder" under "Also in the column" hides or shows it; hiding it takes nothing off
+  the disk. The switch is grey, with a note saying why, until there is music in the folder.
 - **Portable**: settings, lists and the playlist are kept beside `tr3wave.exe`, so the folder can be
   moved to a memory stick with everything it remembers. The first run takes along what was kept in
   `%APPDATA%	r3wave`. Paths on the drive of the program are kept without the drive letter

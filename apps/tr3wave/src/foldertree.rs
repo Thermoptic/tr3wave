@@ -70,6 +70,16 @@ pub fn is_history(path: &str) -> bool {
     path == HISTORY
 }
 
+/// How the PortableMusic folder (beside the program) is kept in the ini file: the place it is at
+/// changes with the folder of the program, so it is not kept as a path.
+pub const PORTABLE: &str = "tr3wave:portable";
+
+/// Whether `path` is the PortableMusic folder beside the program.
+pub fn is_portable_music(path: &str) -> bool {
+    let norm = |s: &str| s.trim().replace('/', "\\").trim_end_matches('\\').to_lowercase();
+    path == PORTABLE || tr3wave_core::portable::music_dir().is_some_and(|d| norm(path) == norm(&d.to_string_lossy()))
+}
+
 /// Whether `path` is a folder that is not on disk: Bookmarks or History.
 pub fn is_virtual(path: &str) -> bool {
     is_bookmarks(path) || is_history(path)
@@ -109,12 +119,20 @@ impl Item {
         matches!(self, Item::Folder { path, .. } if is_history(path))
     }
 
+    /// Whether this is the PortableMusic folder beside the program.
+    pub fn is_portable(&self) -> bool {
+        matches!(self, Item::Folder { path, .. } if is_portable_music(path))
+    }
+
     /// The line it is kept as in the ini file: `group|1|Name` (1: unfolded)
     /// or `folder|1|Name|path` (1: in a group).
     pub fn line(&self) -> String {
         match self {
             Item::Group { name, open } => format!("group|{}|{name}", u8::from(*open)),
-            Item::Folder { path, name, child } => format!("folder|{}|{name}|{path}", u8::from(*child)),
+            Item::Folder { path, name, child } => {
+                let kept = if is_portable_music(path) { PORTABLE } else { path.as_str() };
+                format!("folder|{}|{name}|{kept}", u8::from(*child))
+            }
         }
     }
 
@@ -128,11 +146,12 @@ impl Item {
             "folder" => {
                 let mut parts = rest.splitn(3, '|');
                 let (child, name, path) = (parts.next()?, parts.next()?, parts.next()?);
-                (!path.trim().is_empty()).then(|| Item::Folder {
-                    path: path.trim().to_string(),
-                    name: name.trim().to_string(),
-                    child: child != "0",
-                })
+                // The PortableMusic folder is where the program is now.
+                let path = match tr3wave_core::portable::music_dir() {
+                    Some(d) if path.trim() == PORTABLE => d.to_string_lossy().into_owned(),
+                    _ => path.trim().to_string(),
+                };
+                (!path.is_empty()).then(|| Item::Folder { path, name: name.trim().to_string(), child: child != "0" })
             }
             _ => None,
         }
@@ -294,6 +313,16 @@ impl FolderTree {
         normalize(&mut tree.items);
         tree.pick_first();
         tree
+    }
+
+    /// Puts the PortableMusic folder `dir` last in the list when there is music in it, it is not
+    /// there already and it was not taken out on purpose (`hidden`).
+    pub fn add_portable_music(&mut self, dir: &Path, hidden: bool) {
+        if hidden || self.items.iter().any(Item::is_portable) || !tr3wave_core::portable::has_music(dir) {
+            return;
+        }
+        self.items.push(Item::Folder { path: dir.to_string_lossy().into_owned(), name: String::new(), child: false });
+        normalize(&mut self.items);
     }
 
     pub fn lines(&self) -> Vec<String> {
@@ -1914,5 +1943,36 @@ y.ogg
         t.set_left_filter("");
         assert_eq!(t.left_rows().len(), 1);
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn the_portable_music_folder_comes_last_when_it_has_music_and_is_kept_as_a_token() {
+        let base = std::env::temp_dir().join(format!("tr3wave-portable-tree-{}", std::process::id()));
+        let dir = base.join("PortableMusic");
+        std::fs::create_dir_all(&dir).unwrap();
+        tr3wave_core::portable::set_music_dir_for_tests(Some(dir.clone()));
+        let mut t = FolderTree::from_lines(&["folder|0||/m/one".to_string(), "folder|0||/m/two".to_string()]);
+        t.add_portable_music(&dir, false);
+        assert_eq!(t.items.len(), 2, "no music in it: not shown");
+        std::fs::write(dir.join("a.mp3"), b"x").unwrap();
+        t.add_portable_music(&dir, true);
+        assert_eq!(t.items.len(), 2, "taken out on purpose: it stays out");
+        t.add_portable_music(&dir, false);
+        assert_eq!(t.items.len(), 3);
+        assert!(t.items[2].is_portable() || matches!(&t.items[2], Item::Folder { path, .. } if path == &dir.to_string_lossy()));
+        assert_eq!(t.items[2].label(), "PortableMusic", "named after the folder");
+        t.add_portable_music(&dir, false);
+        assert_eq!(t.items.len(), 3, "not twice");
+        tr3wave_core::portable::set_music_dir_for_tests(None);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn the_portable_folder_is_written_as_a_token_and_read_as_where_the_program_is() {
+        let Some(dir) = tr3wave_core::portable::music_dir() else { return };
+        let item = Item::Folder { path: dir.to_string_lossy().into_owned(), name: "My music".into(), child: false };
+        assert!(item.is_portable());
+        assert_eq!(item.line(), "folder|0|My music|tr3wave:portable", "no path in the file");
+        assert_eq!(Item::parse(&item.line()), Some(item), "and the folder beside the program when it is read");
     }
 }

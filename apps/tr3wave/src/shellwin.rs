@@ -65,6 +65,10 @@ pub fn run(opts: &Options) -> Result<(), String> {
     let event_loop = EventLoop::<AppEvent>::with_user_event().build().map_err(|e| format!("cannot open a display: {e}"))?;
     let proxy = event_loop.create_proxy();
     let paths = Paths::resolve(opts.ini_dir.clone());
+    // The folder for music that travels with the program, with its note, made on the first start.
+    if let Some(dir) = tr3wave_core::portable::music_dir() {
+        tr3wave_core::portable::ensure_music_dir(&dir);
+    }
     let ini = opts.config_file.clone().unwrap_or_else(|| paths.ini_file());
     let mut model = Model::new(paths, Config::load(ini), proxy.clone());
     model.load_session();

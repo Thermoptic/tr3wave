@@ -193,6 +193,8 @@ settings! {
     shell_contents_w: i32 = 0,
     /// The folder tree writes file names without their extension.
     ml_hide_ext: bool = true,
+    /// The PortableMusic folder was taken out of the left column by the user: it does not come back by itself.
+    portable_music_hidden: bool = false,
     /// Look for new and changed files in the library's folders at start.
     ml_scan_at_start: bool = true,
     // Playback.

@@ -44,6 +44,8 @@ pub enum Act {
     /// The Folder and Group Editor: the History folder is in the left list.
     ShowHistory,
     ShowPlaylists,
+    /// The Folder and Group Editor: the PortableMusic folder is in the left list.
+    ShowPortable,
     /// Copy playlist to device: pick the folder, start, and the way of naming, picked in a row of two segments (the second: the playlist order in front).
     CopyBrowse,
     CopyStart,

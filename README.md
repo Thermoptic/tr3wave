@@ -135,6 +135,10 @@ as it was).
 
 - Paths on the same drive as the program are kept without the drive letter, so a music folder
   that sits on the memory stick is found again when the stick gets another letter.
+- **PortableMusic**: put music (or folders of it) in the `PortableMusic` folder beside
+  `tr3wave.exe` and a folder of the same name shows up at the foot of the left column when the
+  player starts. The music is read from the player's own folder, so it travels with it. Hide it
+  under Tools > Folders and groups > Also in the column (nothing is deleted).
 - Music on another drive is kept with its real path, and is found only where that drive is.
 - If the folder cannot be written to (a program folder of the system), the settings are kept in
   `%APPDATA%	r3wave` as before. Start with `/INIDIR=<folder>` to use any other folder, for a test

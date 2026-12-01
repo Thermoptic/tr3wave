@@ -99,6 +99,8 @@ pub struct Status {
 
 pub struct Model {
     pub paths: Paths,
+    /// The PortableMusic folder beside the program, for music that travels with it.
+    pub portable_dir: Option<std::path::PathBuf>,
     pub config: Config,
     /// The keys of the keyboard shortcuts.
     pub keymap: crate::keymap::Keymap,
@@ -255,6 +257,11 @@ impl Model {
             Some(lines) => crate::foldertree::FolderTree::from_lines(&lines),
             None => crate::foldertree::FolderTree::load(&paths.foldertree_file()),
         };
+        // Music in the PortableMusic folder beside the program shows up by itself, at the foot of the list.
+        let portable_dir = tr3wave_core::portable::music_dir();
+        if let Some(dir) = &portable_dir {
+            library.tree.add_portable_music(dir, config.settings.portable_music_hidden);
+        }
         library.tree_mode = config.settings.ml_foldertree;
         library.tree.hide_ext = config.settings.ml_hide_ext;
         library.tree.set_bookmarks(bookmarks.iter().map(|b| (b.location.clone(), bookmark_label(b))).collect());
@@ -263,6 +270,7 @@ impl Model {
         library.restore(&|key| config.state(key).map(String::from));
         let keymap = crate::keymap::Keymap::load(|id| config.hotkey(id));
         let mut m = Model {
+            portable_dir,
             keymap,
             resume: None,
             library,

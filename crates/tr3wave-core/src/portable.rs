@@ -83,6 +83,80 @@ pub fn read_text(path: &Path) -> std::io::Result<String> {
     Ok(unpack(&text).into_owned())
 }
 
+/// The name of the folder beside the program that holds music to carry along.
+pub const MUSIC_FOLDER: &str = "PortableMusic";
+
+/// What `put_music_here.txt` says.
+const MUSIC_NOTE: &str = "PortableMusic
+=============
+
+Put your music in this folder: MP3 files (or any other format the player supports) and
+folders with music, as many levels deep as you like.
+
+When tr3wave starts it looks in this folder, and if there is music in it a folder called
+PortableMusic shows up at the bottom of the left column, with everything you put here.
+
+The player reads the music from the folder it lives in, so you can copy the whole tr3wave
+folder to a USB stick and play it on any Windows computer, with all your settings.
+
+To hide the folder from the column: Tools > Folders and groups > Also in the column.
+That only hides it; nothing is deleted from the stick.
+";
+
+/// The folder for music to carry along: `PortableMusic` beside the program.
+pub fn music_dir() -> Option<std::path::PathBuf> {
+    if let Some(dir) = MUSIC_DIR_FOR_TESTS.with(|d| d.borrow().clone()) {
+        return Some(dir);
+    }
+    Some(std::env::current_exe().ok()?.parent()?.join(MUSIC_FOLDER))
+}
+
+thread_local! {
+    static MUSIC_DIR_FOR_TESTS: std::cell::RefCell<Option<std::path::PathBuf>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Puts the music folder somewhere else for the calling thread (for tests); `None` gives it back.
+pub fn set_music_dir_for_tests(dir: Option<std::path::PathBuf>) {
+    MUSIC_DIR_FOR_TESTS.with(|d| *d.borrow_mut() = dir);
+}
+
+/// Makes the folder `dir` and the note in it when they are not there. Nothing is done where
+/// the place cannot be written to.
+pub fn ensure_music_dir(dir: &Path) {
+    if std::fs::create_dir_all(dir).is_err() {
+        return;
+    }
+    let note = dir.join("put_music_here.txt");
+    if !note.exists() {
+        // With Windows line ends, for Notepad.
+        let _ = std::fs::write(note, MUSIC_NOTE.replace('\n', "\r\n"));
+    }
+}
+
+/// Whether there is a music file in `dir` or in a folder inside it (a few levels down).
+pub fn has_music(dir: &Path) -> bool {
+    fn look(dir: &Path, depth: u32) -> bool {
+        let Ok(entries) = std::fs::read_dir(dir) else { return false };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Ok(meta) = entry.metadata() else { continue };
+            if meta.is_dir() {
+                if depth > 0 && look(&path, depth - 1) {
+                    return true;
+                }
+            } else if path
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| crate::audio_extensions().any(|x| x.eq_ignore_ascii_case(e)))
+            {
+                return true;
+            }
+        }
+        false
+    }
+    look(dir, 8)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -106,6 +180,24 @@ mod tests {
     fn only_the_players_own_files_are_packed() {
         assert!(packs(Path::new(r"C:\x\tr3wave.ini")) && packs(Path::new("history.txt")));
         assert!(!packs(Path::new("My Playlist.m3u8")) && !packs(Path::new("Playlist_3tracks.m3u")));
+    }
+
+    #[test]
+    fn the_music_folder_is_made_with_its_note_and_music_in_it_is_found() {
+        let dir = std::env::temp_dir().join(format!("tr3wave-music-{}", std::process::id())).join(MUSIC_FOLDER);
+        ensure_music_dir(&dir);
+        let note = dir.join("put_music_here.txt");
+        assert!(std::fs::read_to_string(&note).unwrap().contains("USB stick"), "the note explains it");
+        std::fs::write(&note, "mine").unwrap();
+        ensure_music_dir(&dir);
+        assert_eq!(std::fs::read_to_string(&note).unwrap(), "mine", "a note that is there stays");
+        assert!(!has_music(&dir), "the note is not music");
+        std::fs::create_dir_all(dir.join("Album").join("CD 1")).unwrap();
+        std::fs::write(dir.join("Album").join("cover.jpg"), b"x").unwrap();
+        assert!(!has_music(&dir), "a picture is not music");
+        std::fs::write(dir.join("Album").join("CD 1").join("01 Song.MP3"), b"x").unwrap();
+        assert!(has_music(&dir), "a song in a folder in a folder");
+        let _ = std::fs::remove_dir_all(dir.parent().unwrap());
     }
 
     #[test]

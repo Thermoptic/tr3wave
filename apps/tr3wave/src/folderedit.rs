@@ -25,6 +25,14 @@ pub struct FolderEditor {
     playlists: usize,
     #[cfg_attr(not(test), allow(dead_code))]
     playlists_note: usize,
+    /// The box that shows or hides the PortableMusic folder, and the note that says why it cannot be ticked.
+    #[cfg_attr(not(test), allow(dead_code))]
+    portable: usize,
+    #[cfg_attr(not(test), allow(dead_code))]
+    portable_note: usize,
+    /// The PortableMusic folder beside the program, and whether it has music in it.
+    music_dir: Option<std::path::PathBuf>,
+    music: bool,
     /// The Default Playlist Location when the editor opened: empty when there is none.
     playlist_dir: String,
     /// The groups and folders being edited; they replace the tree on OK.
@@ -192,7 +200,7 @@ impl FolderEditor {
         let y = y + 2 * ROW_CARD + 18;
         form.add(Rect::new(pad, y, cw, 20), Widget::Label { text: "ALSO IN THE COLUMN".into(), dim: true });
         let y = y + 26;
-        form.add(Rect::new(pad, y, cw, 3 * ROW_CARD), Widget::Card { rows: 3 });
+        form.add(Rect::new(pad, y, cw, 4 * ROW_CARD), Widget::Card { rows: 4 });
         let playlist_dir = model.settings().playlist_dir.trim().to_string();
         let have_dir = !playlist_dir.is_empty();
         let switch = |form: &mut Form<Act>, row: i32, label: &str, desc: &str, checked: bool, action: Act| {
@@ -207,13 +215,33 @@ impl FolderEditor {
         let playlists =
             switch(&mut form, 2, "Playlist folder", "My Playlists: the folder of your saved playlists", playlists_on, Act::ShowPlaylists);
         form.set_disabled(playlists, !have_dir);
-        let y = y + 3 * ROW_CARD + 6;
+        let music_dir = model.portable_dir.clone();
+        let music = music_dir.as_deref().is_some_and(tr3wave_core::portable::has_music);
+        let portable_on = model.library.tree.items.iter().any(Item::is_portable);
+        let portable = switch(
+            &mut form,
+            3,
+            "Portable Music folder",
+            "PortableMusic, beside tr3wave.exe: music that travels with the player",
+            portable_on,
+            Act::ShowPortable,
+        );
+        form.set_disabled(portable, !(music || portable_on));
+        let y = y + 4 * ROW_CARD + 6;
         let playlists_note = form.add(
             Rect::new(pad, y, cw, 20),
             Widget::Label { text: "First set a Default Playlist Location under Preferences > Media Library.".into(), dim: true },
         );
         form.set_hidden(playlists_note, have_dir);
-        let by = y + 30;
+        let portable_note = form.add(
+            Rect::new(pad, y + 22, cw, 20),
+            Widget::Label {
+                text: "Put music in the PortableMusic folder beside tr3wave.exe and restart to use the Portable Music folder.".into(),
+                dim: true,
+            },
+        );
+        form.set_hidden(portable_note, music || portable_on);
+        let by = y + 58;
         button(&mut form, WIDTH - 3 * BUTTON.0 - 22, by, "Apply", Act::Apply, false);
         button(&mut form, WIDTH - 2 * BUTTON.0 - 16, by, "OK", Act::Ok, true);
         button(&mut form, WIDTH - BUTTON.0 - 10, by, "Cancel", Act::Close, false);
@@ -227,6 +255,10 @@ impl FolderEditor {
             history,
             playlists,
             playlists_note,
+            portable,
+            portable_note,
+            music_dir,
+            music,
             playlist_dir,
             items: model.library.tree.items.clone(),
             shown: None,
@@ -244,7 +276,9 @@ impl FolderEditor {
             Item::Group { name, .. } => format!("{ROW_GROUP}{name}"),
             Item::Folder { path, child, .. } => {
                 let icon = if *child { ROW_CHILD } else { ROW_FOLDER };
-                let place = if crate::foldertree::is_bookmarks(path) {
+                let place = if crate::foldertree::is_portable_music(path) {
+                    "(Portable music folder)"
+                } else if crate::foldertree::is_bookmarks(path) {
                     "(your bookmarks)"
                 } else if crate::foldertree::is_history(path) {
                     "(what you played lately)"
@@ -261,6 +295,7 @@ impl FolderEditor {
         let shown = self.items.iter().any(Item::is_bookmarks);
         self.form.set_checked(self.bookmarks, shown);
         self.form.set_checked(self.history, self.items.iter().any(Item::is_history));
+        self.form.set_checked(self.portable, self.items.iter().any(Item::is_portable));
         let rows = (0..self.items.len()).map(|k| Self::row_text(&self.items, k)).collect();
         self.form.set_rows(self.list, rows, select);
     }
@@ -272,6 +307,7 @@ impl FolderEditor {
             Some(it @ Item::Group { .. }) => (it.label(), String::new()),
             Some(it @ Item::Folder { .. }) if it.is_bookmarks() => (it.label(), String::from("(the players bookmarks)")),
             Some(it @ Item::Folder { .. }) if it.is_history() => (it.label(), String::from("(the players history)")),
+            Some(it @ Item::Folder { .. }) if it.is_portable() => (it.label(), String::from("(Portable music folder)")),
             Some(it @ Item::Folder { path, .. }) => (it.label(), path.clone()),
             None => (String::new(), String::new()),
         };
@@ -290,8 +326,8 @@ impl FolderEditor {
                 }
             }
             Item::Folder { path: old_path, name: old, .. } => {
-                // Bookmarks and History have no path to change.
-                if !crate::foldertree::is_virtual(old_path) {
+                // Bookmarks and History have no path to change, nor has the PortableMusic folder.
+                if !crate::foldertree::is_virtual(old_path) && !crate::foldertree::is_portable_music(old_path) {
                     *old_path = path;
                 }
                 let own = crate::foldertree::path_label(old_path);
@@ -344,6 +380,20 @@ impl FolderEditor {
                     self.picked(at);
                 } else if !on {
                     self.items.retain(|i| !i.is_history());
+                    normalize(&mut self.items);
+                    let k = self.selected().unwrap_or(0).min(self.items.len().saturating_sub(1));
+                    self.refresh((!self.items.is_empty()).then_some(k));
+                    self.load((!self.items.is_empty()).then_some(k));
+                }
+            }
+            Event::Toggled(Act::ShowPortable, on) => {
+                self.commit();
+                if let (true, Some(dir)) = (on && !self.items.iter().any(Item::is_portable), self.music_dir.clone()) {
+                    let at = self.items.len();
+                    self.items.push(Item::Folder { path: dir.to_string_lossy().into_owned(), name: String::new(), child: false });
+                    self.picked(at);
+                } else if !on {
+                    self.items.retain(|i| !i.is_portable());
                     normalize(&mut self.items);
                     let k = self.selected().unwrap_or(0).min(self.items.len().saturating_sub(1));
                     self.refresh((!self.items.is_empty()).then_some(k));
@@ -405,15 +455,18 @@ impl FolderEditor {
             Event::Clicked(Act::Apply) => {
                 // The tree takes the edits; the editor stays open to go on.
                 self.commit();
-                let items = self.items.iter().filter(|i| !matches!(i, Item::Folder { path, .. } if path.is_empty())).cloned().collect();
+                let items: Vec<Item> =
+                    self.items.iter().filter(|i| !matches!(i, Item::Folder { path, .. } if path.is_empty())).cloned().collect();
+                self.keep_hidden_choice(&items, model);
                 model.library_set_tree(items);
             }
             Event::Clicked(Act::Ok) => {
                 self.commit();
-                let items = std::mem::take(&mut self.items)
+                let items: Vec<Item> = std::mem::take(&mut self.items)
                     .into_iter()
                     .filter(|i| !matches!(i, Item::Folder { path, .. } if path.is_empty()))
                     .collect();
+                self.keep_hidden_choice(&items, model);
                 model.library_set_tree(items);
                 return false;
             }
@@ -421,6 +474,14 @@ impl FolderEditor {
             _ => {}
         }
         true
+    }
+
+    /// Remembers that the PortableMusic folder was taken out of the list (or put back) while there is
+    /// music in it, so that it does not come back by itself at the next start.
+    fn keep_hidden_choice(&self, items: &[Item], model: &mut Model) {
+        if self.music {
+            model.settings_mut().portable_music_hidden = !items.iter().any(Item::is_portable);
+        }
     }
 
     /// Writes the rows again, keeping the pick.
@@ -703,5 +764,45 @@ mod tests {
         assert!(!e.mouse_drag(r.x + 5, y_of(2)), "no move, no redraw");
         e.mouse_release();
         assert!(!e.mouse_drag(r.x + 5, y_of(0)), "let go: nothing is held");
+    }
+
+    #[test]
+    fn the_portable_music_box_is_grey_until_there_is_music_and_taking_the_folder_out_only_hides_it() {
+        use crate::panels::{Panel, PanelKind};
+        let base = std::env::temp_dir().join(format!("tr3wave-portable-edit-{}", std::process::id()));
+        let dir = base.join("PortableMusic");
+        std::fs::create_dir_all(&dir).unwrap();
+        tr3wave_core::portable::set_music_dir_for_tests(Some(dir.clone()));
+        let mut m = Model::for_tests();
+        m.portable_dir = Some(dir.clone());
+        let editor = |m: &Model| match Panel::open(PanelKind::FolderEditor, m) {
+            Panel::Folders(e) => e,
+            _ => unreachable!(),
+        };
+        // No music: the box is grey and says why.
+        let e = editor(&m);
+        assert!(e.form.is_disabled(e.portable), "grey without music");
+        assert!(e.form.is_shown(e.portable_note), "with the reason");
+        // Music in it: the box can be ticked, and the folder joins the list, last.
+        std::fs::write(dir.join("a.mp3"), b"x").unwrap();
+        let mut e = editor(&m);
+        assert!(!e.form.is_disabled(e.portable) && !e.form.is_shown(e.portable_note));
+        assert!(e.handle(Event::Toggled(Act::ShowPortable, true), &mut m));
+        assert_eq!(e.items.last().map(Item::is_portable), Some(true));
+        assert_eq!(FolderEditor::row_text(&e.items, e.items.len() - 1), format!("{ROW_FOLDER}PortableMusic   (Portable music folder)"));
+        // OK keeps it, and a rename too; the path stays where the program is.
+        e.form.set_text(e.name, "On the stick");
+        assert!(!e.handle(Event::Clicked(Act::Ok), &mut m));
+        assert_eq!(m.library.tree.items.last().map(Item::label), Some("On the stick".to_string()));
+        assert!(!m.settings().portable_music_hidden);
+        // Taking it out hides it, and the choice is kept so it does not come back by itself.
+        let mut e = editor(&m);
+        assert!(e.handle(Event::Toggled(Act::ShowPortable, false), &mut m));
+        assert!(!e.handle(Event::Clicked(Act::Ok), &mut m));
+        assert!(!m.library.tree.items.iter().any(Item::is_portable));
+        assert!(m.settings().portable_music_hidden);
+        assert!(dir.join("a.mp3").is_file(), "nothing is taken off the disk");
+        tr3wave_core::portable::set_music_dir_for_tests(None);
+        let _ = std::fs::remove_dir_all(&base);
     }
 }
