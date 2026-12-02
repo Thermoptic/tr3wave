@@ -328,7 +328,38 @@ impl ShellWindow {
         }
     }
 
-    /// Enter or the Jump button: goes to the pick and plays it, and the whole column comes back with it marked.
+    /// Enter while the search bar is open: what Enter does without it, to the pick. A track plays,
+    /// a folder opens (and its contents are not searched for what was typed for the one left);
+    /// Shift+Enter adds a track or a folder to the playlist. The bar and what is typed stay.
+    fn find_enter(&mut self, shift: bool) {
+        let Some(col) = self.find.as_ref().map(|f| f.col) else { return };
+        match col {
+            Col::Playlist => {
+                if let (false, Some(n)) = (shift, self.pl.find_target()) {
+                    self.model.playlist.select_only(n);
+                    self.model.playlist.cursor = n;
+                    self.pl.anchor = n;
+                    self.model.play_index(n);
+                }
+            }
+            Col::Contents | Col::Tree => {
+                let before = self.model.library.tree.path_text();
+                let (_, run) = self.model.library.key(self.layout().tree_place(), FormKey::Enter, shift);
+                if let Some(c) = run {
+                    self.model.exec(open_command(c));
+                }
+                // A folder was opened: the new list is not the one that was searched.
+                if col == Col::Contents && self.model.library.tree.path_text() != before {
+                    if let Some(f) = self.find.as_mut() {
+                        f.text.clear();
+                    }
+                    self.model.library.tree.set_filter(String::new());
+                }
+            }
+        }
+    }
+
+    /// The Jump button: goes to the pick and plays it, the bar goes away and the whole column comes back with it marked.
     fn commit_find(&mut self) {
         let Some(f) = self.find.take() else { return };
         match f.col {
@@ -385,7 +416,7 @@ impl ShellWindow {
                         self.model.library.key(at, k, false);
                     }
                 },
-                Out::Commit => self.commit_find(),
+                Out::Enter => self.find_enter(self.mods.shift_key()),
                 Out::Close => self.close_find(),
             }
         }

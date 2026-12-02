@@ -1,5 +1,7 @@
 //! The search bar at the bottom of a column (the J key): you type, and the column shows only what
-//! matches; Enter or the Jump button goes to the pick and plays it, and the whole list comes back.
+//! matches. Enter, Shift+Enter and the arrow keys work as they do without the bar (Enter plays or opens
+//! the pick, Shift+Enter adds it to the playlist); the Jump button goes to the pick and plays it, and the
+//! whole list comes back; Esc closes the bar.
 //!
 //! This file holds what is common to the three columns: which column, the text, and what a key
 //! means. How each column filters and draws itself is in the column's own file.
@@ -40,8 +42,8 @@ pub enum Out {
     Edited,
     /// The pick moves (arrow keys, Page keys, Home and End).
     Move(Key),
-    /// Enter: go to the pick and play it.
-    Commit,
+    /// Enter: what Enter does to the pick without the bar (the bar stays open).
+    Enter,
     /// Escape: close the search and leave things as they were.
     Close,
 }
@@ -63,7 +65,7 @@ impl Find {
                 None => Out::None,
             },
             Key::Escape => Out::Close,
-            Key::Enter => Out::Commit,
+            Key::Enter => Out::Enter,
             Key::Up | Key::Down | Key::PageUp | Key::PageDown | Key::Home | Key::End => Out::Move(key),
             _ => Out::None,
         }
@@ -81,7 +83,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn letters_are_typed_backspace_takes_one_back_and_enter_and_escape_end_it() {
+    fn letters_are_typed_backspace_takes_one_back_enter_is_passed_on_and_escape_ends_it() {
         let mut f = Find::new(Col::Playlist);
         assert_eq!(f.key(Key::Char('a')), Out::Edited);
         assert_eq!(f.key(Key::Char(' ')), Out::Edited);
@@ -90,7 +92,7 @@ mod tests {
         assert_eq!(f.key(Key::Backspace), Out::Edited);
         assert_eq!(f.text, "a ");
         assert_eq!(f.key(Key::Down), Out::Move(Key::Down));
-        assert_eq!(f.key(Key::Enter), Out::Commit);
+        assert_eq!(f.key(Key::Enter), Out::Enter);
         assert_eq!(f.key(Key::Escape), Out::Close);
         assert_eq!(f.key(Key::Char('\n')), Out::None, "a control character is not text");
         assert_eq!(f.key(Key::Tab), Out::None);

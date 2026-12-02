@@ -71,10 +71,11 @@ The borders between the columns can be dragged, and a double click puts them bac
 ## Jump: search a column
 
 Press **J** and a search bar appears at the foot of the column you are in (folders, files or
-playlist). Type, and the column shows only the rows that have every word you typed. The arrow
-keys move the pick; **Enter** or the **Jump** button goes to it and plays it, the bar goes away
-and the whole list comes back with the track marked. **Esc** closes the bar and leaves things
-as they were.
+playlist). Type, and the column shows only the rows that have every word you typed. The player
+goes on working as usual while the bar is open: the arrow keys move the pick, **Enter** plays a
+track or opens a folder, and **Shift+Enter** adds a track or a folder to the playlist. The
+**Jump** button goes to the pick and plays it, the bar goes away and the whole list comes back
+with the track marked. **Esc** closes the bar and leaves things as they were.
 
 ## Copy playlist to device
 

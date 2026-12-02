@@ -6,6 +6,13 @@ All notable changes to tr3wave are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Jump (J): Enter no longer ends the search. With the bar open the keys work as usual: Enter plays a
+  track or opens a folder, Shift+Enter adds a track or a folder to the playlist, the arrow keys move
+  the pick, and Esc closes the bar. Opening a folder clears what was typed. The Jump button still goes
+  to the pick, plays it and closes the bar.
+
 ### Added
 
 - Copy playlist to device shows five examples of the new names instead of two, in a taller box.
