@@ -8,6 +8,8 @@ All notable changes to tr3wave are documented here. The format follows
 
 ### Changed
 
+- Toolbar: the back, forward and up buttons and the path sit the same distance (8 pixels) from Clear and from
+  one another, and the buttons in the right corner lost the dot and sit close together.
 - **Shift+Tab** moves the keys to the left column, the folder list; **Tab** then goes to the middle column,
   on to the playlist and back to the middle column. Both can be changed under Preferences > Hotkeys. While
   the folder list has the keys, the other two columns show no selected row.

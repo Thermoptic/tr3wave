@@ -243,7 +243,7 @@ impl Layout {
         let w = self.tool_w;
         [(Tool::Play, w[0]), (Tool::Add, w[1]), (Tool::Clear, w[2])].map(|(tool, w)| {
             let r = Rect::new(x, y, w, 28);
-            x += w + 8;
+            x += w + TOOLBAR_GAP;
             (tool, r)
         })
     }
@@ -252,10 +252,10 @@ impl Layout {
     pub fn nav_buttons(&self) -> [(Nav, Rect); 3] {
         let (_, last) = self.tool_buttons()[2];
         let y = self.toolbar.y + 6;
-        let mut x = last.x + last.w + 28;
+        let mut x = last.x + last.w + TOOLBAR_GAP;
         [Nav::Back, Nav::Forward, Nav::Up].map(|nav| {
             let r = Rect::new(x, y, 30, 28);
-            x += 30 + 4;
+            x += 30 + TOOLBAR_GAP;
             (nav, r)
         })
     }
@@ -266,18 +266,18 @@ impl Layout {
     }
 
     /// The buttons in the toolbar's right corner: the equalizer (on or off, the auto-load, the
-    /// presets), then after a dot the light or dark look and the full screen.
+    /// presets), then the light or dark look and the full screen, all the same distance apart.
     pub fn corner_buttons(&self) -> [(Corner, Rect); 5] {
         let y = self.toolbar.y + 6;
         let (_, up) = self.nav_buttons()[2];
-        let path_from = up.x + up.w + 10;
+        let path_from = up.x + up.w + TOOLBAR_GAP;
         // The name of the preset gets what the path can spare, between 80 and 150.
-        let name_w = (self.toolbar.w - GAP - (3 * 30 + 3 * 4 + DOT_GAP + 30) - path_from - 60).clamp(80, 150);
+        let name_w = (self.toolbar.w - GAP - (3 * 30 + 3 * CORNER_GAP + CORNER_GAP + 30) - path_from - 60).clamp(80, 150);
         let fullscreen = self.toolbar.w - GAP - 30;
-        let mode = fullscreen - 4 - 30;
-        let presets = mode - DOT_GAP - name_w;
-        let auto = presets - 4 - 30;
-        let on = auto - 4 - 30;
+        let mode = fullscreen - CORNER_GAP - 30;
+        let presets = mode - CORNER_GAP - name_w;
+        let auto = presets - CORNER_GAP - 30;
+        let on = auto - CORNER_GAP - 30;
         [
             (Corner::EqOn, on, 30),
             (Corner::EqAuto, auto, 30),
@@ -288,12 +288,6 @@ impl Layout {
         .map(|(c, x, w)| (c, Rect::new(x, y, w, 28)))
     }
 
-    /// The middle of the dot between the equalizer's buttons and the others.
-    pub fn dot(&self) -> (i32, i32) {
-        let (_, mode) = self.corner_buttons()[3];
-        (mode.x - DOT_GAP / 2, mode.y + mode.h / 2)
-    }
-
     /// The corner button under a point.
     pub fn corner_at(&self, x: i32, y: i32) -> Option<Corner> {
         self.corner_buttons().into_iter().find(|(_, r)| r.contains(x, y)).map(|(c, _)| c)
@@ -302,7 +296,7 @@ impl Layout {
     /// Where the path of the folder on screen is written, after the navigation buttons.
     pub fn path_rect(&self) -> Rect {
         let (_, last) = self.nav_buttons()[2];
-        let x = last.x + last.w + 10;
+        let x = last.x + last.w + TOOLBAR_GAP;
         let (_, first) = self.corner_buttons()[0];
         Rect::new(x, self.toolbar.y + 6, (first.x - 10 - x).max(0), 28)
     }
@@ -368,7 +362,10 @@ pub enum Nav {
 }
 
 /// The space between the equalizer's buttons and the next, which holds a dot.
-const DOT_GAP: i32 = 16;
+/// The space between the buttons in the toolbar's right corner.
+const CORNER_GAP: i32 = 4;
+/// The space between the toolbar's buttons on the left (Play ... Clear, back, forward, up) and before the path.
+const TOOLBAR_GAP: i32 = 8;
 
 /// The buttons in the toolbar's right corner.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -570,9 +567,6 @@ pub fn render(w: i32, h: i32, pct: i32, font: &mut Font, icons: &Icons, c: &Cont
             icons.draw(&mut frame, icon, s.x + (s.w - size) / 2, s.y + (s.h - size) / 2, size, ink);
         }
     }
-    let (dx, dy) = l.dot();
-    let d = screen(pct, 4).max(2);
-    gfx::disc(&mut frame, screen(pct, dx) - d / 2, screen(pct, dy) - d / 2, d, DIM());
     let (menu_px, window_px, player_px) = c.sizes;
     {
         crate::pen::set_size(menu_px);
@@ -892,9 +886,10 @@ mod tests {
             assert_eq!(all[4].1.x + all[4].1.w, l.toolbar.w - GAP, "the full screen button is the last, at the window's edge");
             assert!(l.path_rect().x + l.path_rect().w < all[0].1.x, "the path ends before the buttons");
             assert!(all[2].1.w >= 80, "room for a name");
-            // A dot between the preset button and the moon.
-            let (dx, _) = l.dot();
-            assert!(dx > all[2].1.x + all[2].1.w && dx < all[3].1.x, "the dot sits between them");
+            // The buttons sit the same distance apart.
+            for k in 0..4 {
+                assert_eq!(all[k + 1].1.x - (all[k].1.x + all[k].1.w), CORNER_GAP, "button {k} and the next");
+            }
             for (c, r) in all {
                 assert_eq!(l.corner_at(r.x + 3, r.y + 3), Some(c));
             }
