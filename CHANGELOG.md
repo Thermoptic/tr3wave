@@ -12,6 +12,10 @@ All notable changes to tr3wave are documented here. The format follows
   track or opens a folder, Shift+Enter adds a track or a folder to the playlist, the arrow keys move
   the pick, and Esc closes the bar. Opening a folder clears what was typed. The Jump button still goes
   to the pick, plays it and closes the bar.
+- A long name in the playlist and in the middle column goes on until the time or the date begins, no
+  longer stopping at an edge a good way before it.
+- The toolbar buttons (Play, Add to playlist, Clear) are as wide as their words, with the same space on
+  both sides of the picture and the words in each, so the words sit in the middle.
 
 ### Added
 
@@ -20,13 +24,6 @@ All notable changes to tr3wave are documented here. The format follows
   *Even letter spacing* (letters placed on thirds of a pixel, so none run together),
   *ClearType-style text* (the red, green and blue parts of each pixel used one by one, sharper on an
   LCD screen) and *Stronger text* (thin strokes drawn darker). The list of typefaces shows six rows.
-
-### Changed
-
-- A long name in the playlist and in the middle column goes on until the time or the date begins, no
-  longer stopping at an edge a good way before it.
-- The toolbar buttons (Play, Add to playlist, Clear) are as wide as their words, with the same space on
-  both sides of the picture and the words in each, so the words sit in the middle.
 
 ## [1.1.0] - 2026-12-01
 
