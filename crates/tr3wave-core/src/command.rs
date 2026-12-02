@@ -120,6 +120,7 @@ commands! {
     ToggleFullscreen = 50054,
     ToggleDarkMode = 50055,
     SwitchColumn = 50058,
+    SwitchColumnLeft = 50059,
     PlSaveQuick = 50047,
 }
 

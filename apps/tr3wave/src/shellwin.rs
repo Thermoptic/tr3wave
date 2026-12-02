@@ -257,9 +257,22 @@ impl ShellWindow {
         }
     }
 
-    /// Tab: the keys go to the playlist from the folder columns, and to the middle column from the playlist.
+    /// Shift+Tab: the keys go to the left column, the folder list.
+    fn switch_column_left(&mut self) {
+        self.focus = Focus::Library;
+        self.model.library.tree.focus_left(true);
+        self.tab_anim = None;
+        self.redraw();
+    }
+
+    /// Tab: the keys go from the folder list to the middle column, from there to the playlist, and
+    /// from the playlist back to the middle column.
     fn switch_column(&mut self) {
-        if self.focus == Focus::Playlist {
+        if self.focus == Focus::Library && self.model.library.tree.left_has_focus() {
+            self.model.library.tree.focus_left(false);
+            self.model.library.tree.mark_first_if_none();
+            self.tab_anim = None;
+        } else if self.focus == Focus::Playlist {
             self.focus = Focus::Library;
             self.model.library.tree.focus_left(false);
             // The row marked last is still the one; with none, the top one.
@@ -1008,6 +1021,7 @@ impl ShellWindow {
                 UiReq::Panel(kind) => self.open_panel(event_loop, kind),
                 UiReq::Find => self.open_find(),
                 UiReq::SwitchColumn => self.switch_column(),
+                UiReq::SwitchColumnLeft => self.switch_column_left(),
                 UiReq::Minimize => {
                     if let Some(window) = &self.window {
                         window.set_minimized(true);

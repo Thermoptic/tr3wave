@@ -8,6 +8,9 @@ All notable changes to tr3wave are documented here. The format follows
 
 ### Changed
 
+- **Shift+Tab** moves the keys to the left column, the folder list; **Tab** then goes to the middle column,
+  on to the playlist and back to the middle column. Both can be changed under Preferences > Hotkeys. While
+  the folder list has the keys, the other two columns show no selected row.
 - Jump (J): Enter no longer ends the search. With the bar open the keys work as usual: Enter plays a
   track or opens a folder, Shift+Enter adds a track or a folder to the playlist, the arrow keys move
   the pick, and Esc closes the bar. Opening a folder clears what was typed. The Jump button still goes

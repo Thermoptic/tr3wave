@@ -72,6 +72,8 @@ pub enum UiReq {
     Find,
     /// Tab: the keys go to the other of the middle column and the playlist.
     SwitchColumn,
+    /// Shift+Tab: the keys go to the left column, the folder list.
+    SwitchColumnLeft,
     /// Window visibility/size/scale changed; re-layout and redraw.
     Layout,
     Minimize,
@@ -1315,6 +1317,7 @@ impl Model {
             C::JumpToTime => self.request_dialog(DialogKind::JumpToTime),
             C::JumpToFile | C::LibraryJump => self.ui.push(UiReq::Find),
             C::SwitchColumn => self.ui.push(UiReq::SwitchColumn),
+            C::SwitchColumnLeft => self.ui.push(UiReq::SwitchColumnLeft),
             C::LibraryFilter => self.library.tree.filtering = true,
             C::LibraryReveal => {
                 if let Some(path) = self.library.picked().first() {

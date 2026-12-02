@@ -588,7 +588,12 @@ pub fn render(w: i32, h: i32, pct: i32, font: &mut Font, icons: &Icons, c: &Cont
     crate::pen::set_size(player_px);
     shellbar::draw(&mut frame, font, icons, pct, l.bar, c.bar, c.seeking);
     crate::pen::set_size(window_px);
-    let (mid, pl) = c.tab.unwrap_or(if c.focus == Focus::Library { (1.0, 0.0) } else { (0.0, 1.0) });
+    let (mid, pl) = c.tab.unwrap_or(match (c.focus, c.tree.left_has_focus()) {
+        (Focus::Library, false) => (1.0, 0.0),
+        // The folder list has the keys: no selected row shows in the other two.
+        (Focus::Library, true) => (0.0, 0.0),
+        (Focus::Playlist, _) => (0.0, 1.0),
+    });
     c.tree.draw_shell(&mut frame, font, icons, pct, l.tree_place(), c.playing, mid);
     shellplaylist::draw(&mut frame, font, icons, pct, l.playlist_panel(), c.playlist, c.pl_view, c.is_playing, c.drop_at, pl);
     if let (Some(f), Some(bar), Some(button)) = (c.find, l.find_bar(), l.find_button()) {
