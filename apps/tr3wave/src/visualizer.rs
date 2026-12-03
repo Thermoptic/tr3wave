@@ -321,13 +321,25 @@ fn draw_scope(b: &mut Bitmap, a: Rect, f: &Frame, look: &Look, c: [u32; 3], punc
     }
 }
 
-/// A glow along the top edge that rises with the bass and with every beat.
+/// How much the glow shows, 0 to 1: it follows how loud the music is (the bass most), flashes on every
+/// beat, and every one of the look's settings changes it: strength lifts the whole thing, bass punch decides how
+/// much the bass and the beats count. Quiet music hardly lights it; a loud hit lights it fully.
+fn glow_level(f: &Frame, look: &Look) -> f32 {
+    let mean = f.bands.iter().sum::<f32>() / BANDS as f32;
+    let energy = 0.55 * f.bass + 0.45 * mean;
+    let drive = energy * (0.6 + 0.8 * look.bass) + f.beat * look.bass * 1.1;
+    (drive * look.strength * 1.3).max(0.0).powf(1.2).clamp(0.0, 1.0)
+}
+
+/// A glow along the top edge that rises and falls with the music: higher, brighter and further down the
+/// louder it is, flashing on every beat.
 fn draw_glow(b: &mut Bitmap, a: Rect, pct: i32, f: &Frame, look: &Look, c: [u32; 3], edge: Edge) {
-    let i = ((0.25 + f.bass * 0.5 * look.bass.max(0.4) + f.beat * 0.8 * look.bass) * look.strength).clamp(0.0, 1.0);
-    let depth = (28.0 * pct as f32 / 100.0 * (0.6 + 0.4 * look.strength.min(2.0))).round() as i32;
+    let i = glow_level(f, look);
+    let reach = (0.35 + 0.9 * i) * (0.6 + 0.4 * look.strength.min(2.0));
+    let depth = (28.0 * pct as f32 / 100.0 * reach).round() as i32;
     for row in 0..depth {
         let t = row as f32 / depth.max(1) as f32;
-        let alpha = i * (1.0 - t) * (1.0 - t) * 0.55;
+        let alpha = i * (1.0 - t) * (1.0 - t) * 0.7;
         for x in a.x..a.x + a.w {
             blend(b, x, a.y + row, along(c, (x - a.x) as f32 / a.w as f32), alpha * edge.at(x));
         }
@@ -335,7 +347,7 @@ fn draw_glow(b: &mut Bitmap, a: Rect, pct: i32, f: &Frame, look: &Look, c: [u32;
     // The bright line itself.
     for row in 0..2 {
         for x in a.x..a.x + a.w {
-            blend(b, x, a.y + row, along(c, (x - a.x) as f32 / a.w as f32), (0.35 + 0.6 * i) * edge.at(x));
+            blend(b, x, a.y + row, along(c, (x - a.x) as f32 / a.w as f32), (0.12 + 0.85 * i) * edge.at(x));
         }
     }
 }
@@ -453,6 +465,25 @@ mod tests {
         // And it does not stop at a line: seen in steps of eight columns (the bars have gaps) it grows steadily.
         let steps: Vec<usize> = (0..7).map(|k| (0..8).map(|j| ink(bar.x + k * 8 + j)).sum()).collect();
         assert!(steps.windows(2).all(|w| w[1] > w[0]), "growing: {steps:?}");
+    }
+
+    #[test]
+    fn the_glow_follows_the_music_and_every_setting_changes_it() {
+        let look = Look { bars: false, scope: false, glow: true, strength: 1.0, bass: 1.0 };
+        let level = |f: &Frame, l: &Look| glow_level(f, l);
+        let quiet = Frame { bands: [0.05; BANDS], bass: 0.05, beat: 0.0, wave: [0.0; WAVE] };
+        let steady = Frame { bands: [0.25; BANDS], bass: 0.3, beat: 0.0, wave: [0.0; WAVE] };
+        let hit = Frame { beat: 1.0, ..steady.clone() };
+        assert!(level(&quiet, &look) < 0.12, "quiet music hardly lights it: {}", level(&quiet, &look));
+        assert!(level(&steady, &look) > level(&quiet, &look) * 3.0, "louder, brighter");
+        assert!(level(&hit, &look) > level(&steady, &look) + 0.25, "a beat flashes it");
+        // Strength lifts it, and a bigger bass punch makes a hit count for more.
+        assert!(level(&steady, &Look { strength: 2.0, ..look }) > level(&steady, &Look { strength: 0.5, ..look }) * 2.0);
+        let flash = |bass: f32| level(&hit, &Look { bass, ..look }) - level(&steady, &Look { bass, ..look });
+        assert!(flash(2.0) > flash(0.0) + 0.1, "{} against {}", flash(2.0), flash(0.0));
+        // And it shows: more of the bar is lit by a hit than by quiet.
+        let lit = |f: &Frame| changed(&painted(look, f).0, (0, 0), (400, 96));
+        assert!(lit(&hit) > lit(&quiet) * 2, "{} against {}", lit(&hit), lit(&quiet));
     }
 
     #[test]

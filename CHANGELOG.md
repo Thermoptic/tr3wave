@@ -34,6 +34,8 @@ All notable changes to tr3wave are documented here. The format follows
 
 ### Changed
 
+- The Edge glow follows the music much more: it is dark in quiet music, brighter and deeper the louder it is, and
+  flashes on every beat. Strength lifts all of it and Bass punch decides how much the bass and the beats count.
 - Toolbar: the back, forward and up buttons and the path sit the same distance (8 pixels) from Clear and from
   one another, and the buttons in the right corner lost the dot and sit close together.
 - **Shift+Tab** moves the keys to the left column, the folder list; **Tab** then goes to the middle column,
