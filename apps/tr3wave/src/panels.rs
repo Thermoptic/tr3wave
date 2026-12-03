@@ -316,7 +316,7 @@ pub enum Flag {
     VisGlow,
     VisBottom,
     VisRings,
-    VisChase,
+    VisFlow,
 }
 
 impl Flag {
@@ -341,7 +341,7 @@ impl Flag {
             Flag::VisGlow => "Top glow",
             Flag::VisBottom => "Bottom glow",
             Flag::VisRings => "Rings from the play button",
-            Flag::VisChase => "Running light",
+            Flag::VisFlow => "Flowing colour",
         }
     }
 
@@ -365,7 +365,7 @@ impl Flag {
             Flag::VisGlow => "The top edge of the player bar glows, and flashes on every beat",
             Flag::VisBottom => "The bottom edge glows, like a light under the player",
             Flag::VisRings => "A ring spreads out from the play button on every beat",
-            Flag::VisChase => "A light runs round the edge, faster in loud music",
+            Flag::VisFlow => "The colour runs along the heart, play button and time bar",
         }
     }
 
@@ -399,7 +399,7 @@ impl Flag {
             Flag::VisGlow => &mut s.vis_glow,
             Flag::VisBottom => &mut s.vis_bottom,
             Flag::VisRings => &mut s.vis_rings,
-            Flag::VisChase => &mut s.vis_chase,
+            Flag::VisFlow => &mut s.vis_flow,
         }
     }
 
@@ -650,7 +650,7 @@ impl Section {
             Section::Interface => &[],
             Section::Font => &[],
             Section::Playlist => &[Flag::DimInactive, Flag::SingleClickButtons, Flag::ShowNumbers, Flag::ZeroPad],
-            Section::Visualizer => &[Flag::VisGlow, Flag::VisBottom, Flag::VisRings, Flag::VisChase],
+            Section::Visualizer => &[Flag::VisGlow, Flag::VisBottom, Flag::VisRings, Flag::VisFlow],
             Section::Playback => &[Flag::AutoAdvance, Flag::KeepScanOpen],
             Section::Library => &[Flag::EnqueueDefault, Flag::HideExt],
             Section::Desktop => &[Flag::TrayIcon, Flag::MinimizeToTray, Flag::CloseToTray, Flag::NotifyTracks, Flag::GlobalHotkeys],
@@ -1085,11 +1085,11 @@ impl Preferences {
         let Some(&(_, [strength, bass, smooth])) = VIS_PRESETS.get(n) else { return };
         let st = model.settings_mut();
         (st.vis_strength, st.vis_bass, st.vis_smooth) = (strength, bass, smooth);
-        let none_on = !(st.vis_glow || st.vis_bottom || st.vis_rings || st.vis_chase);
+        let none_on = !(st.vis_glow || st.vis_bottom || st.vis_rings || st.vis_flow);
         if none_on && n == VIS_PRESETS.len() - 1 {
             (st.vis_glow, st.vis_rings) = (true, true);
         }
-        let (glow, bottom, rings, chase) = (st.vis_glow, st.vis_bottom, st.vis_rings, st.vis_chase);
+        let (glow, bottom, rings, flow) = (st.vis_glow, st.vis_bottom, st.vis_rings, st.vis_flow);
         for &(f, i) in &self.vis_flags {
             self.form.set_checked(
                 i,
@@ -1097,7 +1097,7 @@ impl Preferences {
                     Flag::VisGlow => glow,
                     Flag::VisBottom => bottom,
                     Flag::VisRings => rings,
-                    _ => chase,
+                    _ => flow,
                 },
             );
         }

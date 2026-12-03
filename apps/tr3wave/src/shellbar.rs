@@ -215,11 +215,16 @@ pub fn draw(frame: &mut Bitmap, font: &mut Font, icons: &Icons, pct: i32, bar: R
     let l = BarLayout::new(bar);
     let playing = v.state == PlayState::Playing;
     let idle = v.state == PlayState::Stopped && v.title.is_empty();
+    // The accent flows (when the visualizer says so) in the heart, the play button and the time bar only.
+    let flow = crate::theme::flow_phase();
+    crate::theme::set_flow(None);
 
     // The heart: an outline, or full when the track is a bookmark; faint with nothing to bookmark.
     let (heart, ink) = if v.bookmarked { (Icon::HeartFill, ACCENT()) } else { (Icon::Heart, if idle { DIM() } else { ACCENT() }) };
     let h = on_screen(pct, l.heart);
+    crate::theme::set_flow(flow);
     icons.draw(frame, heart, h.x, h.y, h.w, ink);
+    crate::theme::set_flow(None);
 
     // Transport.
     let icon_in = |frame: &mut Bitmap, r: Rect, icon: Icon, size: i32, color: u32| {
@@ -232,12 +237,16 @@ pub fn draw(frame: &mut Bitmap, font: &mut Font, icons: &Icons, pct: i32, bar: R
     icon_in(frame, l.next, Icon::Next, ICON, TEXT());
     icon_in(frame, l.repeat, Icon::Repeat, ICON, if v.repeat { ACCENT() } else { DIM() });
     let p = on_screen(pct, l.play);
+    crate::theme::set_flow(flow);
     gfx::disc(frame, p.x, p.y, p.w, ACCENT());
+    crate::theme::set_flow(None);
     icon_in(frame, l.play, if playing { Icon::Pause } else { Icon::Play }, 24, ON_DARK());
 
     // Seek and volume.
     let frac = seeking.or(v.progress());
+    crate::theme::set_flow(flow);
     slider(frame, pct, l.seek, frac.unwrap_or(0.0), frac.is_some(), ACCENT());
+    crate::theme::set_flow(None);
     slider(frame, pct, l.volume, v.volume.clamp(0, 255) as f32 / 255.0, true, TEXT());
     icon_in(frame, l.volume_icon, Icon::Volume, 18, DIM());
 

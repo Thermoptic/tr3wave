@@ -590,7 +590,10 @@ pub fn render(w: i32, h: i32, pct: i32, font: &mut Font, icons: &Icons, c: &Cont
         pen.text(b.x + 10, b.y + (b.h - crate::pen::size()) / 2 - 1, &name, TEXT(), b.x + 10, b.w - 32);
     }
     crate::pen::set_size(player_px);
+    // The accent flows along the heart, the play button and the time bar when the visualizer's flowing colour is on.
+    crate::theme::set_flow(c.vis.and_then(|(f, look)| look.flow.then_some(f.flow)));
     shellbar::draw(&mut frame, font, icons, pct, l.bar, c.bar, c.seeking);
+    crate::theme::set_flow(None);
     crate::pen::set_size(window_px);
     let (mid, pl) = c.tab.unwrap_or(match (c.focus, c.tree.left_has_focus()) {
         (Focus::Library, false) => (1.0, 0.0),
@@ -1022,10 +1025,9 @@ mod tests {
         let mut rings = [Ring::default(); RINGS];
         rings[0] = Ring { age: 0.2, power: 1.0 };
         rings[1] = Ring { age: 0.5, power: 0.8 };
-        let loud =
-            Frame { bands: std::array::from_fn(|i| 0.9 - 0.7 * (i as f32 / BANDS as f32)), bass: 0.9, beat: 0.8, chase: 0.35, rings };
+        let loud = Frame { bands: std::array::from_fn(|i| 0.9 - 0.7 * (i as f32 / BANDS as f32)), bass: 0.9, beat: 0.8, flow: 0.35, rings };
         let l = Layout::new(MIN_SIZE.0, MIN_SIZE.1);
-        let on = Look { glow: true, bottom: true, rings: true, chase: true, strength: 1.2, bass: 1.5 };
+        let on = Look { glow: true, bottom: true, rings: true, flow: true, strength: 1.2, bass: 1.5 };
         let mut draw = |vis| {
             crate::theme::set("tr3wave");
             let content = Content { vis, ..Content::new(&bar, &tree, &pl, &view) };

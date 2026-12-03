@@ -5,7 +5,7 @@
 //! `theme.rs` themselves. Edges are smoothed by coverage, so the same code is
 //! sharp at ×1 and at ×2.
 
-use crate::theme::gradient_for;
+use crate::theme::{flow_for, flow_phase, gradient_for};
 use tr3wave_draw::bitmap::mix;
 use tr3wave_draw::svg::Svgs;
 use tr3wave_draw::{Bitmap, Rect};
@@ -35,20 +35,49 @@ fn blend(b: &mut Bitmap, x: i32, y: i32, color: u32, alpha: f32) {
 
 /// The colour of the pixel `(x, y)` of a `w` x `h` shape: `color`, or its place in the gradient of
 /// the theme, running from the left across to the right with a slant downwards.
-fn shade(grad: Option<(u32, u32)>, color: u32, x: i32, y: i32, w: i32, h: i32) -> u32 {
-    match grad {
-        Some((from, to)) => {
+fn shade(paint: Paint, color: u32, x: i32, y: i32, w: i32, h: i32) -> u32 {
+    match paint {
+        Paint::Gradient(from, to) => {
             let t = (x as f32 + 0.5) / w.max(1) as f32 * 0.75 + (y as f32 + 0.5) / h.max(1) as f32 * 0.25;
             mix(from, to, t.clamp(0.0, 1.0))
         }
-        None => color,
+        // Flowing: the colour goes there and back again and again along the shape, and the whole pattern
+        // moves to the right as `phase` grows.
+        Paint::Flow(from, to, phase) => {
+            let period = (w as f32).clamp(28.0, 200.0);
+            let u = (x as f32 + 0.5) / period - phase;
+            mix(from, to, 1.0 - (2.0 * u.rem_euclid(1.0) - 1.0).abs())
+        }
+        Paint::Plain => color,
+    }
+}
+
+/// How a shape is painted.
+#[derive(Clone, Copy)]
+enum Paint {
+    Plain,
+    Gradient(u32, u32),
+    Flow(u32, u32, f32),
+}
+
+/// How `color` is painted now: flowing, when the accent is flowing and it is the accent; else in the
+/// gradient of the theme, if it is the accent; else plain.
+fn paint_for(color: u32) -> Paint {
+    if let Some(phase) = flow_phase() {
+        if let Some((from, to)) = flow_for(color) {
+            return Paint::Flow(from, to, phase);
+        }
+    }
+    match gradient_for(color) {
+        Some((from, to)) => Paint::Gradient(from, to),
+        None => Paint::Plain,
     }
 }
 
 /// A filled rectangle with rounded corners.
 pub fn fill_round(b: &mut Bitmap, x: i32, y: i32, w: i32, h: i32, r: i32, color: u32) {
     let r = r.min(w / 2).min(h / 2).max(0);
-    let grad = gradient_for(color);
+    let grad = paint_for(color);
     for yy in 0..h {
         for xx in 0..w {
             let corner = (xx < r || xx >= w - r) && (yy < r || yy >= h - r);
@@ -63,7 +92,7 @@ pub fn stroke_round(b: &mut Bitmap, x: i32, y: i32, w: i32, h: i32, r: i32, t: i
     // Beyond the corners the outline is only the outermost `t` pixels; in a
     // corner it runs along the arc, which leaves those rows and columns.
     let r = r.min(w / 2).min(h / 2).max(0);
-    let grad = gradient_for(color);
+    let grad = paint_for(color);
     for yy in 0..h {
         let edge_row = yy < t || yy >= h - t;
         let corner_row = yy < r || yy >= h - r;
@@ -258,7 +287,7 @@ impl Icons {
     pub fn draw(&self, b: &mut Bitmap, icon: Icon, x: i32, y: i32, size: i32, color: u32) {
         let Some(&(_, id)) = self.ids.iter().find(|(i, _)| *i == icon) else { return };
         let Some(mask) = self.svgs.raster(id, Rect { x: 0, y: 0, w: 24, h: 24 }, size, size) else { return };
-        let grad = gradient_for(color);
+        let grad = paint_for(color);
         for yy in 0..mask.h {
             for xx in 0..mask.w {
                 let alpha = (mask.px[(yy * mask.w + xx) as usize] >> 24) as f32 / 255.0;
@@ -299,6 +328,24 @@ pub(crate) mod tests {
         assert_eq!(b.get(2, 2), Some(0xffffff), "outside the curve");
         let mid = b.get(3, 2).unwrap() & 0xff;
         assert!(mid > 0 && mid < 255, "a pixel on the curve is a mix, got {mid}");
+    }
+
+    #[test]
+    fn the_accent_flows_along_a_shape_and_only_the_accent_does() {
+        let row = |color: u32, phase: Option<f32>| {
+            crate::theme::set_flow(phase);
+            let mut b = Bitmap::new(100, 4, 0x000000);
+            fill_round(&mut b, 0, 0, 100, 4, 0, color);
+            crate::theme::set_flow(None);
+            (0..100).map(|x| b.get(x, 1).unwrap()).collect::<Vec<u32>>()
+        };
+        let still = row(ACCENT(), None);
+        assert!(still.iter().all(|&p| p == still[0]), "no flow, one colour in a theme of single colours");
+        let (a, b) = (row(ACCENT(), Some(0.0)), row(ACCENT(), Some(0.5)));
+        assert!(a.windows(2).any(|w| w[0] != w[1]), "the colour changes along the shape");
+        assert_ne!(a, b, "and moves as the phase grows");
+        assert_eq!(row(ACCENT(), Some(0.25)), row(ACCENT(), Some(1.25)), "a whole lap is the same picture");
+        assert!(row(0x336699, Some(0.5)).iter().all(|&p| p == 0x336699), "other colours do not flow");
     }
 
     #[test]

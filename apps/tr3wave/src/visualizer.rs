@@ -1,7 +1,7 @@
 //! The visualizer on the player bar (PLAYERWIN): what the music is doing, seen as light. [`Analyzer`] turns
 //! the last stretch of what was played into the bass, a beat and the loudness; [`draw`] paints it on the
-//! bar as a glow along the top or the bottom edge, rings that spread from the play button, and a light that
-//! runs round the edge, as much as the settings ask for.
+//! bar as a glow along the top or the bottom edge and rings that spread from the play button, and sets how
+//! fast the colour flows along the heart, the play button and the time bar, as much as the settings ask for.
 
 use crate::theme::ACCENT;
 use crate::widgets::Rect;
@@ -40,15 +40,15 @@ pub struct Frame {
     pub bass: f32,
     /// 1 when a beat has just come (a hit in the bass), falling back to 0.
     pub beat: f32,
-    /// Where the running light is on its way round the edge, 0 to 1.
-    pub chase: f32,
+    /// How far the colour has flowed along the heart, the play button and the time bar, in laps (0 to 1, then round again).
+    pub flow: f32,
     /// The rings in the air.
     pub rings: [Ring; RINGS],
 }
 
 impl Default for Frame {
     fn default() -> Frame {
-        Frame { bands: [0.0; BANDS], bass: 0.0, beat: 0.0, chase: 0.0, rings: [Ring::default(); RINGS] }
+        Frame { bands: [0.0; BANDS], bass: 0.0, beat: 0.0, flow: 0.0, rings: [Ring::default(); RINGS] }
     }
 }
 
@@ -144,9 +144,10 @@ impl Analyzer {
                 self.since_ring = 0.0;
             }
         }
-        // The running light goes faster the louder the music is.
-        let speed = 0.14 + 0.6 * self.frame.energy();
-        self.frame.chase = (self.frame.chase + dt * speed).fract();
+        // The colour flows faster the louder the music is: about a lap in four seconds when it is quiet,
+        // one in a second when it is loud.
+        let speed = 0.25 + 0.75 * self.frame.energy();
+        self.frame.flow = (self.frame.flow + dt * speed).fract();
         &self.frame
     }
 
@@ -217,8 +218,8 @@ pub struct Look {
     pub bottom: bool,
     /// Rings that spread from the play button.
     pub rings: bool,
-    /// A light that runs round the edge.
-    pub chase: bool,
+    /// The colour of the heart, the play button and the time bar flows along them.
+    pub flow: bool,
     /// How big everything is: 1.0 is the usual.
     pub strength: f32,
     /// How much the bass counts: 0 not at all, 1 as it is, 2 twice as much.
@@ -231,14 +232,14 @@ impl Look {
             glow: s.vis_glow,
             bottom: s.vis_bottom,
             rings: s.vis_rings,
-            chase: s.vis_chase,
+            flow: s.vis_flow,
             strength: s.vis_strength.clamp(10, 300) as f32 / 100.0,
             bass: s.vis_bass.clamp(0, 200) as f32 / 100.0,
         }
     }
 
     pub fn any(&self) -> bool {
-        self.glow || self.bottom || self.rings || self.chase
+        self.glow || self.bottom || self.rings || self.flow
     }
 }
 
@@ -312,9 +313,6 @@ pub fn draw(b: &mut Bitmap, bar: Rect, pct: i32, f: &Frame, look: &Look, centre:
     if look.bottom {
         draw_glow(b, area, pct, i, look, c, edge, false);
     }
-    if look.chase {
-        draw_chase(b, bar, pct, f, i, look, c);
-    }
     if look.rings {
         draw_rings(b, area, pct, f, look, c, centre);
     }
@@ -359,68 +357,6 @@ fn draw_rings(b: &mut Bitmap, a: Rect, pct: i32, f: &Frame, look: &Look, c: [u32
                 let off = (d - radius).abs();
                 let falloff = (1.0 - off / (thick + 6.0 * scale)).clamp(0.0, 1.0);
                 blend(b, x, y, colour, alpha * falloff * falloff);
-            }
-        }
-    }
-}
-
-/// A light that runs round the edge of the bar, with a tail behind it.
-fn draw_chase(b: &mut Bitmap, bar: Rect, pct: i32, f: &Frame, i: f32, look: &Look, c: [u32; 3]) {
-    let scale = pct as f32 / 100.0;
-    let (w, h) = (bar.w as f32, bar.h as f32);
-    let perimeter = 2.0 * (w + h);
-    let head = f.chase * perimeter;
-    let tail = perimeter * 0.22;
-    let band = (14.0 * scale).max(4.0) as i32;
-    let corner = 12.0 * scale;
-    let power = (0.3 + 0.7 * i) * look.strength.clamp(0.4, 2.0).min(1.5);
-    // The rounded corners of the bar are left alone.
-    let inside = |x: i32, y: i32| -> bool {
-        let (fx, fy) = ((x - bar.x) as f32, (y - bar.y) as f32);
-        let near = |p: f32, size: f32| {
-            if p < corner {
-                corner - p
-            } else if p > size - corner {
-                p - (size - corner)
-            } else {
-                0.0
-            }
-        };
-        let (dx, dy) = (near(fx, w), near(fy, h));
-        dx == 0.0 || dy == 0.0 || dx.hypot(dy) <= corner
-    };
-    let mut put = |x: i32, y: i32, d: i32, s: f32| {
-        // How far behind the head this point of the edge is.
-        let behind = (head - s).rem_euclid(perimeter);
-        if behind > tail {
-            return;
-        }
-        let along_tail = behind / tail;
-        let deep = 1.0 - d as f32 / band as f32;
-        let alpha = (1.0 - along_tail).powf(2.0) * deep * deep * power;
-        blend(b, x, y, along(c, along_tail), alpha);
-    };
-    for x in bar.x..bar.x + bar.w {
-        let fx = (x - bar.x) as f32;
-        for d in 0..band {
-            let (top, bottom) = (bar.y + d, bar.y + bar.h - 1 - d);
-            if inside(x, top) {
-                put(x, top, d, fx);
-            }
-            if inside(x, bottom) {
-                put(x, bottom, d, w + h + (w - fx));
-            }
-        }
-    }
-    for y in bar.y..bar.y + bar.h {
-        let fy = (y - bar.y) as f32;
-        for d in 0..band {
-            let (left, right) = (bar.x + d, bar.x + bar.w - 1 - d);
-            if inside(right, y) {
-                put(right, y, d, w + fy);
-            }
-            if inside(left, y) {
-                put(left, y, d, 2.0 * w + h + (h - fy));
             }
         }
     }
@@ -499,12 +435,12 @@ mod tests {
     }
 
     #[test]
-    fn the_light_keeps_running_and_runs_faster_in_loud_music() {
+    fn the_colour_keeps_flowing_and_flows_faster_in_loud_music() {
         let laps = |samples: &[f32]| {
             let mut a = Analyzer::default();
             let (mut total, mut last) = (0.0f32, 0.0f32);
             for _ in 0..90 {
-                let c = a.step(samples, 44_100, 1.0 / 30.0, 0.5).chase;
+                let c = a.step(samples, 44_100, 1.0 / 30.0, 0.5).flow;
                 total += (c - last).rem_euclid(1.0);
                 last = c;
             }
@@ -544,7 +480,7 @@ mod tests {
     const CENTRE: (i32, i32) = (200, 38);
 
     fn none() -> Look {
-        Look { glow: false, bottom: false, rings: false, chase: false, strength: 1.0, bass: 1.0 }
+        Look { glow: false, bottom: false, rings: false, flow: false, strength: 1.0, bass: 1.0 }
     }
 
     /// A bar of one colour with a frame in it, drawn on, and what changed.
@@ -563,7 +499,7 @@ mod tests {
         let mut rings = [Ring::default(); RINGS];
         rings[0] = Ring { age: 0.25, power: 1.0 };
         rings[1] = Ring { age: 0.55, power: 0.8 };
-        Frame { bands: [0.9; BANDS], bass: 0.9, beat: 1.0, chase: 0.1, rings }
+        Frame { bands: [0.9; BANDS], bass: 0.9, beat: 1.0, flow: 0.1, rings }
     }
 
     #[test]
@@ -583,19 +519,14 @@ mod tests {
     }
 
     #[test]
-    fn the_rings_are_round_the_play_button_and_the_running_light_is_on_the_edge_only() {
+    fn the_rings_are_round_the_play_button_and_the_flow_draws_nothing_itself() {
         let (b, _) = painted(Look { rings: true, ..none() }, &loud());
         // A ring at 0.25 of the way: 24 + 0.25 * 94 * 1.7 = about 64 pixels from the middle.
         let on_ring = (0..96).filter(|&y| b.get(CENTRE.0 + 64, y) != Some(ground())).count();
         assert!(on_ring > 0, "a ring crosses the column 64 pixels from the button");
         assert_eq!(b.get(CENTRE.0 + 3, CENTRE.1 + 3), Some(ground()), "the button itself is clear");
-        let (b, _) = painted(Look { chase: true, ..none() }, &loud());
-        let edge = changed(&b, (8, 0), (392, 6))
-            + changed(&b, (8, 90), (392, 96))
-            + changed(&b, (8, 0), (14, 96))
-            + changed(&b, (386, 0), (392, 96));
-        assert!(edge > 200, "light on the edge: {edge}");
-        assert_eq!(changed(&b, (60, 30), (340, 66)), 0, "and none in the middle");
+        let (b, _) = painted(Look { flow: true, ..none() }, &loud());
+        assert_eq!(changed(&b, (0, 0), (400, 96)), 0, "the flowing colour is in the bar's own drawing, not here");
     }
 
     #[test]

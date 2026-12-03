@@ -10,7 +10,9 @@ All notable changes to tr3wave are documented here. The format follows
 
 - **Visualizer** under Preferences > Look: the player bar shows the music as light, in four styles that can be
   used together: *Top glow* and *Bottom glow* along the edges, *Rings from the play button* (a ring spreads out
-  on every beat) and a *Running light* that goes round the edge, faster in loud music. Three sliders set
+  on every beat) and *Flowing colour*: the colour of the heart, the play button and the time bar runs along
+  them (orange to pink and back, or a darker and a lighter shade of the accent in a theme of single colours),
+  faster in loud music. Three sliders set
   *Strength*, *Bass punch* (how much the bass and the beats count) and *Smoothing* (how slowly it falls back), and
   four presets (Subtle, Balanced, Strong, See the bass) set them at once. It listens to what is played (a
   spectrum of the last 2048 samples, a beat found in the bass) and moves about thirty times a second; all four are

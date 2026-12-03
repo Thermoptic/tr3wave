@@ -300,11 +300,12 @@ settings! {
     /// the tray's menu quits.
     close_to_tray: bool = false,
     /// The visualizer on the player bar: a glow along its top edge, one along its bottom edge, rings that
-    /// spread from the play button, a light that runs round its edge.
+    /// spread from the play button, and the colour of the heart, the play button and the time bar flowing
+    /// along them.
     vis_glow: bool = false,
     vis_bottom: bool = false,
     vis_rings: bool = false,
-    vis_chase: bool = false,
+    vis_flow: bool = false,
     /// How big the visualizer is, in percent (100 is the usual).
     vis_strength: i32 = 100,
     /// How much the bass counts in it, in percent: 0 not at all, 200 twice as much.
