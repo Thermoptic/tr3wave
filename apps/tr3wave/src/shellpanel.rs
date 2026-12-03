@@ -240,7 +240,9 @@ mod tests {
             crate::gfx::tests::check("dialog-preferences-playlist.png", &frame);
             crate::gfx::tests::check("dialog-preferences-interface.png", &drawn(PanelKind::Preferences, Some(0)));
             crate::gfx::tests::check("dialog-folders.png", &drawn(PanelKind::FolderEditor, None));
-            for (n, name) in [(1, "font"), (3, "playback"), (4, "library"), (5, "desktop"), (6, "internet"), (7, "hotkeys")] {
+            for (n, name) in
+                [(1, "font"), (3, "visualizer"), (4, "playback"), (5, "library"), (6, "desktop"), (7, "internet"), (8, "hotkeys")]
+            {
                 crate::gfx::tests::check(&format!("dialog-preferences-{name}.png"), &drawn(PanelKind::Preferences, Some(n)));
             }
             crate::gfx::tests::check("dialog-copy-device.png", &drawn(PanelKind::CopyToDevice, None));

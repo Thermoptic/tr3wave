@@ -432,6 +432,8 @@ pub struct Content<'a> {
     pub hover: Option<WinBtn>,
     /// The search bar that is open, if one is.
     pub find: Option<&'a Find>,
+    /// The visualizer behind the player bar: what the music is doing and how much of it to show.
+    pub vis: Option<(&'a crate::visualizer::Frame, crate::visualizer::Look)>,
 }
 
 impl<'a> Content<'a> {
@@ -458,6 +460,7 @@ impl<'a> Content<'a> {
             maximized: false,
             hover: None,
             find: None,
+            vis: None,
         }
     }
 }
@@ -506,6 +509,10 @@ pub fn render(w: i32, h: i32, pct: i32, font: &mut Font, icons: &Icons, c: &Cont
     for r in [l.tree, l.contents, l.playlist, l.bar] {
         let s = on_screen(pct, r);
         gfx::panel(&mut frame, s.x, s.y, s.w, s.h, screen(pct, RADIUS_PANEL), PANEL(), BORDER());
+    }
+    // The visualizer: behind everything the player bar shows.
+    if let Some((f, look)) = c.vis {
+        crate::visualizer::draw(&mut frame, on_screen(pct, l.bar), pct, f, &look);
     }
     // The button that adds a folder, at the right of the tree's heading.
     let add = on_screen(pct, l.add_button());
@@ -1002,6 +1009,40 @@ mod tests {
         };
         assert_eq!(tint(Focus::Playlist), Some(ACCENT_SOFT()), "shown when the playlist has the keys");
         assert_ne!(tint(Focus::Library), Some(ACCENT_SOFT()), "kept but not shown when the other column has them");
+    }
+
+    #[test]
+    fn the_visualizer_is_drawn_behind_the_player_bar_and_only_when_it_is_on() {
+        use crate::visualizer::{Frame, Look, BANDS, WAVE};
+        let (tree, pl, view, bar) = (FolderTree::default(), Playlist::new(), PlView::default(), BarView::sample());
+        let mut font = Font::load("Segoe UI");
+        let loud = Frame {
+            bands: std::array::from_fn(|i| 0.9 - 0.7 * (i as f32 / BANDS as f32)),
+            bass: 0.9,
+            beat: 0.8,
+            wave: std::array::from_fn(|i| (i as f32 * 0.35).sin() * (1.0 - (i as f32 / WAVE as f32 - 0.5).abs())),
+        };
+        let l = Layout::new(MIN_SIZE.0, MIN_SIZE.1);
+        let on = Look { bars: true, scope: true, glow: true, strength: 1.2, bass: 1.5 };
+        let mut draw = |vis| {
+            crate::theme::set("tr3wave");
+            let content = Content { vis, ..Content::new(&bar, &tree, &pl, &view) };
+            let f = render(MIN_SIZE.0, MIN_SIZE.1, 100, &mut font, &Icons::new(), &content);
+            crate::theme::set("Ember");
+            f
+        };
+        let (with, without) = (draw(Some((&loud, on))), draw(None));
+        let r = l.bar;
+        let differs = (r.x..r.x + r.w)
+            .flat_map(|x| (r.y..r.y + r.h).map(move |y| (x, y)))
+            .filter(|&(x, y)| with.get(x, y) != without.get(x, y))
+            .count();
+        assert!(differs > 3000, "the bar is painted: {differs} pixels");
+        let outside =
+            (0..MIN_SIZE.0).flat_map(|x| (0..r.y - 2).map(move |y| (x, y))).filter(|&(x, y)| with.get(x, y) != without.get(x, y)).count();
+        assert_eq!(outside, 0, "and nothing outside it");
+        #[cfg(windows)]
+        crate::gfx::tests::check("shell-visualizer.png", &with);
     }
 
     #[test]

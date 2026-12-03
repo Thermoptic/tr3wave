@@ -299,6 +299,16 @@ settings! {
     /// The close button of the window hides it in the system tray instead of quitting; File > Exit or Exit in
     /// the tray's menu quits.
     close_to_tray: bool = false,
+    /// The visualizer on the player bar: spectrum bars behind it, waves across it, a glow along its top edge.
+    vis_bars: bool = false,
+    vis_scope: bool = false,
+    vis_glow: bool = false,
+    /// How big the visualizer is, in percent (100 is the usual).
+    vis_strength: i32 = 100,
+    /// How much the bass counts in it, in percent: 0 not at all, 200 twice as much.
+    vis_bass: i32 = 100,
+    /// How slowly it falls back after a loud moment, in percent.
+    vis_smooth: i32 = 50,
     /// A desktop notification when the track changes.
     notify_tracks: bool = false,
     /// Ctrl+Alt+Insert/Home/End/PgUp/PgDn and arrows from any program.
@@ -339,6 +349,9 @@ impl Settings {
         self.menu_font_px = self.menu_font_px.clamp(9, 22);
         self.window_font_px = self.window_font_px.clamp(9, 22);
         self.quick_name_sep = self.quick_name_sep.clamp(0, 3);
+        self.vis_strength = self.vis_strength.clamp(10, 300);
+        self.vis_bass = self.vis_bass.clamp(0, 200);
+        self.vis_smooth = self.vis_smooth.clamp(0, 95);
         self.player_font_px = self.player_font_px.clamp(9, 22);
         self.shell_contents_w = self.shell_contents_w.clamp(0, 4000);
         self.pe_fontsize = self.pe_fontsize.clamp(6, 40);

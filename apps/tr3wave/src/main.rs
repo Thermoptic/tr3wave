@@ -43,6 +43,7 @@ mod shellplaylist;
 mod shellwin;
 #[allow(dead_code)] // used from step 2 of BUILDPLAN.md
 mod theme;
+mod visualizer;
 mod widgets;
 
 fn main() {

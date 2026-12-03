@@ -119,6 +119,8 @@ pub fn run(opts: &Options) -> Result<(), String> {
         find: None,
         tab_anim: None,
         tool_w: [82, 142, 110],
+        analyzer: Default::default(),
+        vis_last: None,
     };
     let result = event_loop.run_app(&mut app).map_err(|e| e.to_string());
     let _ = std::fs::remove_file(&socket);
@@ -184,6 +186,9 @@ struct ShellWindow {
     tab_anim: Option<(Instant, bool)>,
     /// The widths of the toolbar buttons, as the last frame measured them.
     tool_w: [i32; 3],
+    /// What the visualizer shows now, and when it was last worked out.
+    analyzer: crate::visualizer::Analyzer,
+    vis_last: Option<Instant>,
 }
 
 /// Where the window has not been kept yet.
@@ -709,6 +714,23 @@ impl ShellWindow {
         if tab.is_none() {
             self.tab_anim = None;
         }
+        // The visualizer: the last of what was played, looked at; it dies away when the music stops.
+        let look = crate::visualizer::Look::of(self.model.settings());
+        let show_vis = look.any() && (self.model.state() == PlayState::Playing || !self.analyzer.frame().is_silent());
+        if show_vis {
+            let now = Instant::now();
+            let dt = self.vis_last.map_or(1.0 / 30.0, |t| now.duration_since(t).as_secs_f32());
+            self.vis_last = Some(now);
+            let mut samples = [0.0f32; crate::visualizer::WINDOW];
+            let shared = self.model.engine.shared();
+            if self.model.state() == PlayState::Playing {
+                shared.vis.lock().read(shared.played_frames(), &mut samples);
+            }
+            let smooth = self.model.settings().vis_smooth.clamp(0, 95) as f32 / 100.0;
+            self.analyzer.step(&samples, shared.sample_rate(), dt, smooth);
+        } else {
+            self.vis_last = None;
+        }
         let view = BarView::of(&self.model);
         let playing = self.model.playlist.current_entry().map(|e| e.location.clone());
         let path = self.model.library.tree.path_text();
@@ -723,6 +745,7 @@ impl ShellWindow {
             playlist: &self.model.playlist,
             pl_view: &self.pl,
             find: self.find.as_ref(),
+            vis: show_vis.then(|| (self.analyzer.frame(), look)),
             is_playing: self.model.state() == PlayState::Playing,
             focus: self.focus,
             tab,
@@ -1115,10 +1138,19 @@ impl ShellWindow {
 
 impl ApplicationHandler<AppEvent> for ShellWindow {
     fn new_events(&mut self, event_loop: &ActiveEventLoop, cause: StartCause) {
-        if matches!(cause, StartCause::ResumeTimeReached { .. } | StartCause::Poll) && self.model.state() == PlayState::Playing {
+        let playing = self.model.state() == PlayState::Playing;
+        // The visualizer moves with the music: about thirty times a second while it is on and has something to show.
+        let moving = crate::visualizer::Look::of(self.model.settings()).any() && (playing || !self.analyzer.frame().is_silent());
+        if matches!(cause, StartCause::ResumeTimeReached { .. } | StartCause::Poll) && (playing || moving) {
             self.redraw();
         }
-        let every = if self.model.state() == PlayState::Playing { 100 } else { 500 };
+        let every = if moving {
+            33
+        } else if playing {
+            100
+        } else {
+            500
+        };
         event_loop.set_control_flow(ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(every)));
     }
 

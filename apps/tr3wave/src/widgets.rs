@@ -461,6 +461,13 @@ impl<A: Copy + PartialEq> Form<A> {
         }
     }
 
+    /// Puts slider `i` at `v` (kept within its range).
+    pub fn set_slider(&mut self, i: usize, v: i64) {
+        if let Widget::Slider { value, min, max, .. } = &mut self.controls[i].1 {
+            *value = v.clamp(*min, *max);
+        }
+    }
+
     /// The value of slider `i`.
     pub fn slider(&self, i: usize) -> Option<i64> {
         match &self.controls[i].1 {

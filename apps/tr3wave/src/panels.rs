@@ -48,6 +48,8 @@ pub enum Act {
     /// Preferences > Media Library: the parts of the quick playlist's name changed, and the separator picked.
     QuickChips,
     QuickSep,
+    /// Preferences > Visualizer: a ready-made strength, bass and smoothing (by place in `VIS_PRESETS`).
+    VisPreset(usize),
     /// The Folder and Group Editor: the PortableMusic folder is in the left list.
     ShowPortable,
     /// Copy playlist to device: pick the folder, start, and the way of naming, picked in a row of two segments (the second: the playlist order in front).
@@ -311,6 +313,9 @@ pub enum Flag {
     EvenSpacing,
     ClearType,
     StrongerText,
+    VisBars,
+    VisScope,
+    VisGlow,
 }
 
 impl Flag {
@@ -332,6 +337,9 @@ impl Flag {
             Flag::EvenSpacing => "Even letter spacing",
             Flag::ClearType => "ClearType-style text",
             Flag::StrongerText => "Stronger text",
+            Flag::VisBars => "Spectrum bars",
+            Flag::VisScope => "Oscilloscope",
+            Flag::VisGlow => "Edge glow",
         }
     }
 
@@ -352,6 +360,9 @@ impl Flag {
             Flag::EvenSpacing => "Letters on thirds of a pixel, so none run together",
             Flag::ClearType => "Sharper edges on an LCD screen, from its red, green and blue parts",
             Flag::StrongerText => "Thin strokes drawn darker, so small letters stay distinct",
+            Flag::VisBars => "Bars along the foot of the player bar, one for each part of the sound",
+            Flag::VisScope => "Soft waves across the player bar that follow the sound",
+            Flag::VisGlow => "The top edge of the player bar glows, and flashes on every beat",
         }
     }
 
@@ -382,6 +393,9 @@ impl Flag {
             Flag::EvenSpacing => &mut s.font_even_spacing,
             Flag::ClearType => &mut s.font_cleartype,
             Flag::StrongerText => &mut s.font_stronger,
+            Flag::VisBars => &mut s.vis_bars,
+            Flag::VisScope => &mut s.vis_scope,
+            Flag::VisGlow => &mut s.vis_glow,
         }
     }
 
@@ -431,6 +445,9 @@ pub enum Field {
     BufferMs,
     Proxy,
     SoundFont,
+    VisStrength,
+    VisBass,
+    VisSmooth,
 }
 
 impl Field {
@@ -438,6 +455,9 @@ impl Field {
         match self {
             Field::MenuSize => s.menu_font_px.to_string(),
             Field::WindowSize => s.window_font_px.to_string(),
+            Field::VisStrength => s.vis_strength.to_string(),
+            Field::VisBass => s.vis_bass.to_string(),
+            Field::VisSmooth => s.vis_smooth.to_string(),
             Field::PlayerSize => s.player_font_px.to_string(),
             Field::FontSize => s.pe_fontsize.to_string(),
             Field::RowGap => s.row_gap.to_string(),
@@ -468,6 +488,9 @@ impl Field {
             Field::BufferMs => ("Output buffer", "Larger is safer"),
             Field::Proxy => ("HTTP proxy", "For streams; leave it empty for none"),
             Field::SoundFont => ("MIDI SoundFont", "Leave it empty for the system's"),
+            Field::VisStrength => ("Strength", "How big the effect is"),
+            Field::VisBass => ("Bass punch", "How much bass and beats count"),
+            Field::VisSmooth => ("Smoothing", "How slowly it falls back"),
         }
     }
 
@@ -476,6 +499,7 @@ impl Field {
         match self {
             Field::RowGap => Control::Slider(" px"),
             Field::FadeMs | Field::CrossfadeMs | Field::BufferMs => Control::Slider(" ms"),
+            Field::VisStrength | Field::VisBass | Field::VisSmooth => Control::Slider(" %"),
             Field::MenuSize | Field::WindowSize | Field::PlayerSize | Field::FontSize => Control::Typed(64),
             Field::HistoryLimit => Control::Typed(88),
             Field::TitleFormat | Field::Proxy | Field::SoundFont | Field::PlaylistDir => Control::Typed(240),
@@ -491,6 +515,9 @@ impl Field {
             Field::HistoryLimit => Some((10, 100_000, 100)),
             Field::FadeMs | Field::CrossfadeMs => Some((0, 10_000, 50)),
             Field::BufferMs => Some((40, 2000, 10)),
+            Field::VisStrength => Some((10, 300, 5)),
+            Field::VisBass => Some((0, 200, 5)),
+            Field::VisSmooth => Some((0, 95, 5)),
             Field::TitleFormat | Field::Proxy | Field::SoundFont | Field::PlaylistDir => None,
         }
     }
@@ -508,6 +535,9 @@ impl Field {
             Field::FadeMs => number("Fade-out"),
             Field::CrossfadeMs => number("Crossfade"),
             Field::BufferMs => number("Output buffer"),
+            Field::VisStrength => number("Strength"),
+            Field::VisBass => number("Bass punch"),
+            Field::VisSmooth => number("Smoothing"),
             Field::TitleFormat if text.trim().is_empty() => Err("Title format: must not be empty".into()),
             Field::SoundFont if !text.trim().is_empty() && !std::path::Path::new(text.trim()).is_file() => {
                 Err("MIDI SoundFont: no such file (leave it empty for the system's)".into())
@@ -532,6 +562,9 @@ impl Field {
             Field::FadeMs => model.settings_mut().fade_ms = n(),
             Field::CrossfadeMs => model.settings_mut().crossfade_ms = n(),
             Field::BufferMs => model.settings_mut().buffer_ms = n(),
+            Field::VisStrength => model.settings_mut().vis_strength = n().clamp(10, 300) as i32,
+            Field::VisBass => model.settings_mut().vis_bass = n().min(200) as i32,
+            Field::VisSmooth => model.settings_mut().vis_smooth = n().min(95) as i32,
             Field::Proxy => model.settings_mut().proxy = text.trim().to_string(),
             Field::PlaylistDir => model.settings_mut().playlist_dir = text.trim().to_string(),
             Field::SoundFont => model.settings_mut().soundfont = text.trim().to_string(),
@@ -563,6 +596,7 @@ enum Section {
     Interface,
     Font,
     Playlist,
+    Visualizer,
     Playback,
     Library,
     Desktop,
@@ -571,10 +605,11 @@ enum Section {
 }
 
 impl Section {
-    const ALL: [Section; 8] = [
+    const ALL: [Section; 9] = [
         Section::Interface,
         Section::Font,
         Section::Playlist,
+        Section::Visualizer,
         Section::Playback,
         Section::Library,
         Section::Desktop,
@@ -587,6 +622,7 @@ impl Section {
             Section::Interface => "Interface",
             Section::Font => "Font",
             Section::Playlist => "Playlist",
+            Section::Visualizer => "Visualizer",
             Section::Playback => "Playback",
             Section::Library => "Media Library",
             Section::Desktop => "Desktop",
@@ -610,6 +646,7 @@ impl Section {
             Section::Interface => &[],
             Section::Font => &[],
             Section::Playlist => &[Flag::DimInactive, Flag::SingleClickButtons, Flag::ShowNumbers, Flag::ZeroPad],
+            Section::Visualizer => &[Flag::VisBars, Flag::VisScope, Flag::VisGlow],
             Section::Playback => &[Flag::AutoAdvance, Flag::KeepScanOpen],
             Section::Library => &[Flag::EnqueueDefault, Flag::HideExt],
             Section::Desktop => &[Flag::TrayIcon, Flag::MinimizeToTray, Flag::CloseToTray, Flag::NotifyTracks, Flag::GlobalHotkeys],
@@ -622,6 +659,7 @@ impl Section {
         match self {
             Section::Interface => &[Field::RowGap, Field::HistoryLimit],
             Section::Playlist => &[Field::FontSize, Field::TitleFormat],
+            Section::Visualizer => &[Field::VisStrength, Field::VisBass, Field::VisSmooth],
             Section::Playback => &[Field::FadeMs, Field::CrossfadeMs, Field::BufferMs, Field::SoundFont],
             Section::Font => &[Field::MenuSize, Field::WindowSize, Field::PlayerSize],
             Section::Internet => &[Field::Proxy],
@@ -647,6 +685,8 @@ pub struct Preferences {
     /// The chips of the quick playlist's name, and the line that shows the name they make.
     quick_chips: usize,
     quick_preview: usize,
+    /// The switches of the visualizer's page, to be set by a preset.
+    vis_flags: Vec<(Flag, usize)>,
     /// The gallery of themes, the kinds shown in it (all, light, dark), the themes in it (places in
     /// `theme::THEMES`) and the one in use.
     theme_gallery: usize,
@@ -701,10 +741,10 @@ fn card(form: &mut Form<Act>, page: usize, x: i32, y: i32, w: i32, rows: i32) ->
 
 /// The row of a switch: its name, what it does, and the switch at its right.
 #[allow(clippy::too_many_arguments)]
-fn switch(form: &mut Form<Act>, page: usize, x: i32, y: i32, w: i32, f: Flag, s: &Settings, indent: bool) {
+fn switch(form: &mut Form<Act>, page: usize, x: i32, y: i32, w: i32, f: Flag, s: &Settings, indent: bool) -> usize {
     let row = Rect::new(x, y, w, crate::widgets::ROW_CARD);
     let switch = Widget::Switch { label: f.label().into(), desc: f.hint().into(), checked: f.get(s), action: Act::Flag(f), indent };
-    form.add_on(page, row, switch);
+    form.add_on(page, row, switch)
 }
 
 /// The row of a field: its name and what it does at the left, a slider or a box at the right. Returns the control.
@@ -727,6 +767,10 @@ fn field_row(form: &mut Form<Act>, page: usize, x: i32, y: i32, w: i32, f: Field
         }
     }
 }
+
+/// The ready-made looks of the visualizer: its name and its strength, bass punch and smoothing in percent.
+const VIS_PRESETS: [(&str, [i32; 3]); 4] =
+    [("Subtle", [50, 50, 60]), ("Balanced", [100, 100, 50]), ("Strong", [180, 150, 40]), ("See the bass", [220, 200, 25])];
 
 /// Rows the device list shows at once.
 const DEVICE_ROWS: i32 = 4;
@@ -757,6 +801,7 @@ impl Preferences {
         let mut device_list = 0;
         let mut font_list = 0;
         let (mut quick_chips, mut quick_preview) = (0, 0);
+        let mut vis_flags: Vec<(Flag, usize)> = Vec::new();
         let mut theme_gallery = 0;
         let theme_sel = crate::theme::index_of(&s.theme);
         let theme_shown: Vec<usize> = (0..crate::theme::THEMES.len()).collect();
@@ -773,7 +818,10 @@ impl Preferences {
                 y = card(&mut form, page, x0, y, cw, rows);
                 for (n, &f) in section.flags().iter().enumerate() {
                     let indent = f == Flag::ZeroPad;
-                    switch(&mut form, page, x0, top + n as i32 * RH, cw, f, s, indent);
+                    let i = switch(&mut form, page, x0, top + n as i32 * RH, cw, f, s, indent);
+                    if section == Section::Visualizer {
+                        vis_flags.push((f, i));
+                    }
                 }
             }
             match section {
@@ -899,6 +947,19 @@ impl Preferences {
                 }
             }
             match section {
+                Section::Visualizer => {
+                    form.add_on(page, Rect::new(x0, y, cw, 20), Widget::Label { text: "PRESETS".into(), dim: true });
+                    y += 26;
+                    let bw = 118;
+                    for (n, (name, _)) in VIS_PRESETS.iter().enumerate() {
+                        let r = Rect::new(x0 + n as i32 * (bw + 10), y, bw, 30);
+                        form.add_on(page, r, Widget::Button { label: (*name).into(), action: Act::VisPreset(n), default: false });
+                    }
+                    y += 30 + 14;
+                    let note = "The effect shows on the player bar while music plays. Apply to see a change of strength.";
+                    form.add_on(page, Rect::new(x0, y, cw, 20), Widget::Label { text: note.into(), dim: true });
+                    y += 24;
+                }
                 Section::Playback => {
                     if !devices.iter().any(|d| d.name == s.output_device) {
                         // Unplugged, or typed into the settings file: kept until changed.
@@ -996,6 +1057,7 @@ impl Preferences {
             font_list,
             quick_chips,
             quick_preview,
+            vis_flags,
             theme_gallery,
             theme_shown,
             theme_sel,
@@ -1011,6 +1073,39 @@ impl Preferences {
     /// What field control `i` holds, as text: a slider's value, or what is typed.
     fn field_text(&self, i: usize) -> String {
         self.form.slider(i).map_or_else(|| self.form.text(i).to_string(), |v| v.to_string())
+    }
+
+    /// A ready-made look: the three sliders and the settings follow at once. "See the bass" also
+    /// switches on the bars and the glow when no style is on, so that there is something to see.
+    fn vis_preset(&mut self, n: usize, model: &mut Model) {
+        let Some(&(_, [strength, bass, smooth])) = VIS_PRESETS.get(n) else { return };
+        let st = model.settings_mut();
+        (st.vis_strength, st.vis_bass, st.vis_smooth) = (strength, bass, smooth);
+        let none_on = !(st.vis_bars || st.vis_scope || st.vis_glow);
+        if none_on && n == VIS_PRESETS.len() - 1 {
+            (st.vis_bars, st.vis_glow) = (true, true);
+        }
+        let (bars, scope, glow) = (st.vis_bars, st.vis_scope, st.vis_glow);
+        for &(f, i) in &self.vis_flags {
+            self.form.set_checked(
+                i,
+                match f {
+                    Flag::VisBars => bars,
+                    Flag::VisScope => scope,
+                    _ => glow,
+                },
+            );
+        }
+        for &(f, i) in &self.fields {
+            let v = match f {
+                Field::VisStrength => strength,
+                Field::VisBass => bass,
+                Field::VisSmooth => smooth,
+                _ => continue,
+            };
+            self.form.set_slider(i, i64::from(v));
+        }
+        model.pl_dirty += 1;
     }
 
     /// Shows the name the next quick playlist will get, made from the playlist as it is (or an example).
@@ -1102,6 +1197,10 @@ impl Preferences {
             }
             Event::Toggled(Act::Flag(f), on) => {
                 f.set(model, on);
+                true
+            }
+            Event::Clicked(Act::VisPreset(n)) => {
+                self.vis_preset(n, model);
                 true
             }
             Event::Changed(Act::QuickChips) => {
