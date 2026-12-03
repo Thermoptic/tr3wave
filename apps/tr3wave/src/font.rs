@@ -37,6 +37,7 @@ pub const TEXT_FONTS: &[&str] = &[
     "Cambria",
     "Noto Sans",
     "Inter",
+    "Pixelify Sans",
 ];
 pub const TERMINAL_FONTS: &[&str] = &[
     "Cascadia Mono",
@@ -57,8 +58,11 @@ pub const TERMINAL_FONTS: &[&str] = &[
 ];
 
 /// Typefaces that come with the program, so they are offered on any system
-/// (JetBrains Mono, under the SIL Open Font License: see `assets/fonts`).
-const BUNDLED: &[(&str, &[u8])] = &[("JetBrains Mono", include_bytes!("../assets/fonts/JetBrainsMono-Regular.ttf"))];
+/// (JetBrains Mono and Pixelify Sans, both under the SIL Open Font License: see `assets/fonts`).
+const BUNDLED: &[(&str, &[u8])] = &[
+    ("JetBrains Mono", include_bytes!("../assets/fonts/JetBrainsMono-Regular.ttf")),
+    ("Pixelify Sans", include_bytes!("../assets/fonts/PixelifySans-Regular.ttf")),
+];
 
 fn bundled(family: &str) -> Option<&'static [u8]> {
     BUNDLED.iter().find(|(name, _)| name.eq_ignore_ascii_case(family)).map(|&(_, data)| data)
@@ -396,6 +400,14 @@ pub(crate) mod tests {
         assert!(available().contains(&("JetBrains Mono".to_string(), true)), "offered as a terminal font on any system");
         let mut font = Font::load("JetBrains Mono");
         assert_eq!(font.width("iiiiii", 14), font.width("MMMMMM", 14));
+        assert!(font.width("Hello", 14) > 0, "its outlines can be read");
+    }
+
+    #[test]
+    fn pixelify_sans_comes_with_the_program_as_a_text_font() {
+        assert!(available().contains(&("Pixelify Sans".to_string(), false)), "offered as a text font on any system");
+        let mut font = Font::load("Pixelify Sans");
+        assert!(font.width("iiiiii", 14) < font.width("MMMMMM", 14), "letters of different widths");
         assert!(font.width("Hello", 14) > 0, "its outlines can be read");
     }
 

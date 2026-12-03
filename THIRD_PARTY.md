@@ -32,6 +32,11 @@ JetBrains Mono (`apps/tr3wave/assets/fonts/`), Copyright 2020 The JetBrains Mono
 Project Authors, SIL Open Font License 1.1; the licence is in
 `apps/tr3wave/assets/fonts/JetBrainsMono-OFL.txt`.
 
+Pixelify Sans (`apps/tr3wave/assets/fonts/`), Copyright 2021 The Pixelify Sans Project
+Authors, SIL Open Font License 1.1; the licence is in
+`apps/tr3wave/assets/fonts/PixelifySans-OFL.txt`. The file is the variable font of Google Fonts;
+the program draws its default (regular) weight.
+
 ## Shipped with the Windows downloads
 
 The Windows zip carries these beside `tr3wave.exe`, with their licences in

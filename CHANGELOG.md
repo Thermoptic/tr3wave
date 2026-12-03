@@ -6,6 +6,10 @@ All notable changes to tr3wave are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Pixelify Sans comes with the program** (SIL Open Font License, `apps/tr3wave/assets/fonts`) as a pixel typeface to try: it is in the Font list of Preferences, among the text typefaces, on any computer.
+
 ### Changed
 
 - **Visualizer**: *Flowing colour* is now *Pulsing colour*. The heart, the play button and the time bar keep
