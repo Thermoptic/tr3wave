@@ -512,7 +512,10 @@ pub fn render(w: i32, h: i32, pct: i32, font: &mut Font, icons: &Icons, c: &Cont
     }
     // The visualizer: behind everything the player bar shows.
     if let Some((f, look)) = c.vis {
-        crate::visualizer::draw(&mut frame, on_screen(pct, l.bar), pct, f, &look);
+        // The middle of the play button, for the rings.
+        let play = crate::shellbar::BarLayout::new(l.bar).play;
+        let centre = (screen(pct, play.x + play.w / 2), screen(pct, play.y + play.h / 2));
+        crate::visualizer::draw(&mut frame, on_screen(pct, l.bar), pct, f, &look, centre);
     }
     // The button that adds a folder, at the right of the tree's heading.
     let add = on_screen(pct, l.add_button());
@@ -1013,17 +1016,16 @@ mod tests {
 
     #[test]
     fn the_visualizer_is_drawn_behind_the_player_bar_and_only_when_it_is_on() {
-        use crate::visualizer::{Frame, Look, BANDS, WAVE};
+        use crate::visualizer::{Frame, Look, Ring, BANDS, RINGS};
         let (tree, pl, view, bar) = (FolderTree::default(), Playlist::new(), PlView::default(), BarView::sample());
         let mut font = Font::load("Segoe UI");
-        let loud = Frame {
-            bands: std::array::from_fn(|i| 0.9 - 0.7 * (i as f32 / BANDS as f32)),
-            bass: 0.9,
-            beat: 0.8,
-            wave: std::array::from_fn(|i| (i as f32 * 0.35).sin() * (1.0 - (i as f32 / WAVE as f32 - 0.5).abs())),
-        };
+        let mut rings = [Ring::default(); RINGS];
+        rings[0] = Ring { age: 0.2, power: 1.0 };
+        rings[1] = Ring { age: 0.5, power: 0.8 };
+        let loud =
+            Frame { bands: std::array::from_fn(|i| 0.9 - 0.7 * (i as f32 / BANDS as f32)), bass: 0.9, beat: 0.8, chase: 0.35, rings };
         let l = Layout::new(MIN_SIZE.0, MIN_SIZE.1);
-        let on = Look { bars: true, scope: true, glow: true, strength: 1.2, bass: 1.5 };
+        let on = Look { glow: true, bottom: true, rings: true, chase: true, strength: 1.2, bass: 1.5 };
         let mut draw = |vis| {
             crate::theme::set("tr3wave");
             let content = Content { vis, ..Content::new(&bar, &tree, &pl, &view) };

@@ -142,10 +142,10 @@ F11 (Esc leaves it).
   with, make small text clearer: *even letter spacing* (letters on thirds of a pixel, so none run
   together), *ClearType-style text* (sharper edges on an LCD screen) and *stronger text* (thin
   strokes drawn darker).
-- **Visualizer** (Preferences > Look): the player bar shows the music as it plays. *Spectrum bars*,
-  an *Oscilloscope* and an *Edge glow* that flashes on every beat can be switched on together; sliders
-  for *Strength*, *Bass punch* and *Smoothing* and the presets **Subtle**, **Balanced**, **Strong** and
-  **See the bass** decide how much there is to see.
+- **Visualizer** (Preferences > Look): the player bar shows the music as light. A *Top glow*, a *Bottom
+  glow*, *Rings from the play button* (one for every beat) and a *Running light* round the edge can be
+  switched on together; sliders for *Strength*, *Bass punch* and *Smoothing* and the presets **Subtle**,
+  **Balanced**, **Strong** and **See the bass** decide how much there is to see.
 - **Preferences** has sections in groups (Look, Sound, System): every setting is a row with
   its name, a line saying what it does and its control, with switches, sliders and a gallery of
   themes.

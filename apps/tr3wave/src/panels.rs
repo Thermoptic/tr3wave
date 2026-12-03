@@ -313,9 +313,10 @@ pub enum Flag {
     EvenSpacing,
     ClearType,
     StrongerText,
-    VisBars,
-    VisScope,
     VisGlow,
+    VisBottom,
+    VisRings,
+    VisChase,
 }
 
 impl Flag {
@@ -337,9 +338,10 @@ impl Flag {
             Flag::EvenSpacing => "Even letter spacing",
             Flag::ClearType => "ClearType-style text",
             Flag::StrongerText => "Stronger text",
-            Flag::VisBars => "Spectrum bars",
-            Flag::VisScope => "Oscilloscope",
-            Flag::VisGlow => "Edge glow",
+            Flag::VisGlow => "Top glow",
+            Flag::VisBottom => "Bottom glow",
+            Flag::VisRings => "Rings from the play button",
+            Flag::VisChase => "Running light",
         }
     }
 
@@ -360,9 +362,10 @@ impl Flag {
             Flag::EvenSpacing => "Letters on thirds of a pixel, so none run together",
             Flag::ClearType => "Sharper edges on an LCD screen, from its red, green and blue parts",
             Flag::StrongerText => "Thin strokes drawn darker, so small letters stay distinct",
-            Flag::VisBars => "Bars along the foot of the player bar, one for each part of the sound",
-            Flag::VisScope => "Soft waves across the player bar that follow the sound",
             Flag::VisGlow => "The top edge of the player bar glows, and flashes on every beat",
+            Flag::VisBottom => "The bottom edge glows, like a light under the player",
+            Flag::VisRings => "A ring spreads out from the play button on every beat",
+            Flag::VisChase => "A light runs round the edge, faster in loud music",
         }
     }
 
@@ -393,9 +396,10 @@ impl Flag {
             Flag::EvenSpacing => &mut s.font_even_spacing,
             Flag::ClearType => &mut s.font_cleartype,
             Flag::StrongerText => &mut s.font_stronger,
-            Flag::VisBars => &mut s.vis_bars,
-            Flag::VisScope => &mut s.vis_scope,
             Flag::VisGlow => &mut s.vis_glow,
+            Flag::VisBottom => &mut s.vis_bottom,
+            Flag::VisRings => &mut s.vis_rings,
+            Flag::VisChase => &mut s.vis_chase,
         }
     }
 
@@ -646,7 +650,7 @@ impl Section {
             Section::Interface => &[],
             Section::Font => &[],
             Section::Playlist => &[Flag::DimInactive, Flag::SingleClickButtons, Flag::ShowNumbers, Flag::ZeroPad],
-            Section::Visualizer => &[Flag::VisBars, Flag::VisScope, Flag::VisGlow],
+            Section::Visualizer => &[Flag::VisGlow, Flag::VisBottom, Flag::VisRings, Flag::VisChase],
             Section::Playback => &[Flag::AutoAdvance, Flag::KeepScanOpen],
             Section::Library => &[Flag::EnqueueDefault, Flag::HideExt],
             Section::Desktop => &[Flag::TrayIcon, Flag::MinimizeToTray, Flag::CloseToTray, Flag::NotifyTracks, Flag::GlobalHotkeys],
@@ -956,7 +960,7 @@ impl Preferences {
                         form.add_on(page, r, Widget::Button { label: (*name).into(), action: Act::VisPreset(n), default: false });
                     }
                     y += 30 + 14;
-                    let note = "The effect shows on the player bar while music plays. Apply to see a change of strength.";
+                    let note = "The light shows on the player bar while music plays. Apply to see a change of the sliders.";
                     form.add_on(page, Rect::new(x0, y, cw, 20), Widget::Label { text: note.into(), dim: true });
                     y += 24;
                 }
@@ -1076,23 +1080,24 @@ impl Preferences {
     }
 
     /// A ready-made look: the three sliders and the settings follow at once. "See the bass" also
-    /// switches on the bars and the glow when no style is on, so that there is something to see.
+    /// switches on the top glow and the rings when no style is on, so that there is something to see.
     fn vis_preset(&mut self, n: usize, model: &mut Model) {
         let Some(&(_, [strength, bass, smooth])) = VIS_PRESETS.get(n) else { return };
         let st = model.settings_mut();
         (st.vis_strength, st.vis_bass, st.vis_smooth) = (strength, bass, smooth);
-        let none_on = !(st.vis_bars || st.vis_scope || st.vis_glow);
+        let none_on = !(st.vis_glow || st.vis_bottom || st.vis_rings || st.vis_chase);
         if none_on && n == VIS_PRESETS.len() - 1 {
-            (st.vis_bars, st.vis_glow) = (true, true);
+            (st.vis_glow, st.vis_rings) = (true, true);
         }
-        let (bars, scope, glow) = (st.vis_bars, st.vis_scope, st.vis_glow);
+        let (glow, bottom, rings, chase) = (st.vis_glow, st.vis_bottom, st.vis_rings, st.vis_chase);
         for &(f, i) in &self.vis_flags {
             self.form.set_checked(
                 i,
                 match f {
-                    Flag::VisBars => bars,
-                    Flag::VisScope => scope,
-                    _ => glow,
+                    Flag::VisGlow => glow,
+                    Flag::VisBottom => bottom,
+                    Flag::VisRings => rings,
+                    _ => chase,
                 },
             );
         }

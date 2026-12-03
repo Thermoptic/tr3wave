@@ -299,10 +299,12 @@ settings! {
     /// The close button of the window hides it in the system tray instead of quitting; File > Exit or Exit in
     /// the tray's menu quits.
     close_to_tray: bool = false,
-    /// The visualizer on the player bar: spectrum bars behind it, waves across it, a glow along its top edge.
-    vis_bars: bool = false,
-    vis_scope: bool = false,
+    /// The visualizer on the player bar: a glow along its top edge, one along its bottom edge, rings that
+    /// spread from the play button, a light that runs round its edge.
     vis_glow: bool = false,
+    vis_bottom: bool = false,
+    vis_rings: bool = false,
+    vis_chase: bool = false,
     /// How big the visualizer is, in percent (100 is the usual).
     vis_strength: i32 = 100,
     /// How much the bass counts in it, in percent: 0 not at all, 200 twice as much.

@@ -1,6 +1,7 @@
-//! The visualizer on the player bar (PLAYERWIN): what the music is doing, seen. [`Analyzer`] turns the
-//! last stretch of what was played into bands of the spectrum, the bass and a beat; [`draw`] paints it
-//! behind the bar as bars, as waves or as a glow along the top edge, as much as the settings ask for.
+//! The visualizer on the player bar (PLAYERWIN): what the music is doing, seen as light. [`Analyzer`] turns
+//! the last stretch of what was played into the bass, a beat and the loudness; [`draw`] paints it on the
+//! bar as a glow along the top or the bottom edge, rings that spread from the play button, and a light that
+//! runs round the edge, as much as the settings ask for.
 
 use crate::theme::ACCENT;
 use crate::widgets::Rect;
@@ -11,13 +12,24 @@ use tr3wave_draw::Bitmap;
 pub const BANDS: usize = 48;
 /// How many samples are looked at each time (a power of two).
 pub const WINDOW: usize = 2048;
-/// The points of the wave.
-pub const WAVE: usize = 160;
+/// The most rings in the air at once.
+pub const RINGS: usize = 6;
 /// The lowest and the highest sound of the bands, in Hz.
 const LOW_HZ: f32 = 40.0;
 const HIGH_HZ: f32 = 16_000.0;
 /// The bands below this many are the bass.
 const BASS_BANDS: usize = 11;
+/// How long a ring takes to spread out and die, in seconds.
+const RING_SECS: f32 = 1.2;
+
+/// A ring that spreads out from the play button.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Ring {
+    /// 0 when it is born, 1 when it is gone.
+    pub age: f32,
+    /// How strong the beat was that made it; 0 when the place is free.
+    pub power: f32,
+}
 
 /// What the music is doing now.
 #[derive(Debug, Clone, PartialEq)]
@@ -28,20 +40,27 @@ pub struct Frame {
     pub bass: f32,
     /// 1 when a beat has just come (a hit in the bass), falling back to 0.
     pub beat: f32,
-    /// The wave as it is now, -1 to 1.
-    pub wave: [f32; WAVE],
+    /// Where the running light is on its way round the edge, 0 to 1.
+    pub chase: f32,
+    /// The rings in the air.
+    pub rings: [Ring; RINGS],
 }
 
 impl Default for Frame {
     fn default() -> Frame {
-        Frame { bands: [0.0; BANDS], bass: 0.0, beat: 0.0, wave: [0.0; WAVE] }
+        Frame { bands: [0.0; BANDS], bass: 0.0, beat: 0.0, chase: 0.0, rings: [Ring::default(); RINGS] }
     }
 }
 
 impl Frame {
     /// Whether nothing shows any more: the sound has died away.
     pub fn is_silent(&self) -> bool {
-        self.bass < 0.004 && self.beat < 0.004 && self.bands.iter().all(|&b| b < 0.004) && self.wave.iter().all(|&w| w.abs() < 0.004)
+        self.bass < 0.004 && self.beat < 0.004 && self.bands.iter().all(|&b| b < 0.004) && self.rings.iter().all(|r| r.power == 0.0)
+    }
+
+    /// How loud the music is: the bass most.
+    pub fn energy(&self) -> f32 {
+        0.55 * self.bass + 0.45 * self.bands.iter().sum::<f32>() / BANDS as f32
     }
 }
 
@@ -54,10 +73,9 @@ pub struct Analyzer {
     peak: f32,
     /// The bass as it is on average, to tell a hit from a steady note.
     bass_avg: f32,
-    /// The loudest the wave has been lately.
-    wave_peak: f32,
-    /// Seconds since the last beat.
+    /// Seconds since the last beat, and since the last ring.
     since_beat: f32,
+    since_ring: f32,
 }
 
 impl Analyzer {
@@ -96,7 +114,9 @@ impl Analyzer {
         let bass = now[..BASS_BANDS].iter().sum::<f32>() / BASS_BANDS as f32;
         let bass_raw = raw[..BASS_BANDS].iter().sum::<f32>() / BASS_BANDS as f32;
         self.since_beat += dt;
-        if bass_raw > self.bass_avg * 1.35 + 1e-4 && bass > 0.15 && self.since_beat > 0.14 {
+        self.since_ring += dt;
+        let beat = bass_raw > self.bass_avg * 1.35 + 1e-4 && bass > 0.15 && self.since_beat > 0.14;
+        if beat {
             self.frame.beat = 1.0;
             self.since_beat = 0.0;
         } else {
@@ -104,14 +124,29 @@ impl Analyzer {
         }
         self.bass_avg += (bass_raw - self.bass_avg) * (1.0 - per_frame(0.9));
         self.frame.bass = if bass >= self.frame.bass { bass } else { self.frame.bass * fall + bass * (1.0 - fall) };
-        // The wave: the end of the window, levelled.
-        let tail = &samples[samples.len().saturating_sub(WAVE * 8)..];
-        let peak = tail.iter().fold(0.0f32, |m, s| m.max(s.abs()));
-        self.wave_peak = (self.wave_peak * per_frame(0.99)).max(peak).max(0.02);
-        for (i, w) in self.frame.wave.iter_mut().enumerate() {
-            let s = tail.get(i * 8).copied().unwrap_or(0.0);
-            *w = if loud { (s / self.wave_peak).clamp(-1.0, 1.0) } else { 0.0 };
+        // Rings: one for every beat, and a gentle one now and then when the music is loud without any.
+        for r in self.frame.rings.iter_mut().filter(|r| r.power > 0.0) {
+            r.age += dt / RING_SECS;
+            if r.age >= 1.0 {
+                *r = Ring::default();
+            }
         }
+        let spawn = if beat {
+            Some(0.55 + 0.45 * bass)
+        } else if loud && self.since_ring > 1.1 && self.frame.bass > 0.2 {
+            Some(0.4 * self.frame.bass)
+        } else {
+            None
+        };
+        if let Some(power) = spawn {
+            if let Some(free) = self.frame.rings.iter_mut().find(|r| r.power == 0.0) {
+                *free = Ring { age: 0.0, power: power.clamp(0.05, 1.0) };
+                self.since_ring = 0.0;
+            }
+        }
+        // The running light goes faster the louder the music is.
+        let speed = 0.14 + 0.6 * self.frame.energy();
+        self.frame.chase = (self.frame.chase + dt * speed).fract();
         &self.frame
     }
 
@@ -176,9 +211,14 @@ fn fft(re: &mut [f32], im: &mut [f32]) {
 /// What to draw and how much of it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Look {
-    pub bars: bool,
-    pub scope: bool,
+    /// A glow along the top edge.
     pub glow: bool,
+    /// A glow along the bottom edge.
+    pub bottom: bool,
+    /// Rings that spread from the play button.
+    pub rings: bool,
+    /// A light that runs round the edge.
+    pub chase: bool,
     /// How big everything is: 1.0 is the usual.
     pub strength: f32,
     /// How much the bass counts: 0 not at all, 1 as it is, 2 twice as much.
@@ -188,16 +228,17 @@ pub struct Look {
 impl Look {
     pub fn of(s: &tr3wave_core::config::Settings) -> Look {
         Look {
-            bars: s.vis_bars,
-            scope: s.vis_scope,
             glow: s.vis_glow,
+            bottom: s.vis_bottom,
+            rings: s.vis_rings,
+            chase: s.vis_chase,
             strength: s.vis_strength.clamp(10, 300) as f32 / 100.0,
             bass: s.vis_bass.clamp(0, 200) as f32 / 100.0,
         }
     }
 
     pub fn any(&self) -> bool {
-        self.bars || self.scope || self.glow
+        self.glow || self.bottom || self.rings || self.chase
     }
 }
 
@@ -246,8 +287,17 @@ fn along(c: [u32; 3], t: f32) -> u32 {
     }
 }
 
-/// Paints the visualizer on the bar `bar` (screen pixels) of `b`, behind what the bar shows.
-pub fn draw(b: &mut Bitmap, bar: Rect, pct: i32, f: &Frame, look: &Look) {
+/// How much the effects show, 0 to 1: it follows how loud the music is (the bass most), flashes on every
+/// beat, and every one of the look's settings changes it: strength lifts the whole thing, bass punch decides how
+/// much the bass and the beats count. Quiet music hardly lights it; a loud hit lights it fully.
+fn level(f: &Frame, look: &Look) -> f32 {
+    let drive = f.energy() * (0.6 + 0.8 * look.bass) + f.beat * look.bass * 1.1;
+    (drive * look.strength * 1.3).max(0.0).powf(1.2).clamp(0.0, 1.0)
+}
+
+/// Paints the visualizer on the bar `bar` (screen pixels) of `b`, behind what the bar shows. `centre` is
+/// the middle of the play button.
+pub fn draw(b: &mut Bitmap, bar: Rect, pct: i32, f: &Frame, look: &Look, centre: (i32, i32)) {
     if !look.any() || bar.w < 40 || bar.h < 20 {
         return;
     }
@@ -255,99 +305,123 @@ pub fn draw(b: &mut Bitmap, bar: Rect, pct: i32, f: &Frame, look: &Look) {
     let area = Rect::new(bar.x, bar.y + 1, bar.w, bar.h - 2);
     let edge = Edge { left: bar.x, right: bar.x + bar.w, fade: (56 * pct / 100).max(8).min(bar.w / 3) };
     let c = colours();
-    // A hit in the bass makes everything a little bigger, as much as the bass counts.
-    let punch = 1.0 + look.bass * f.beat * 0.55;
+    let i = level(f, look);
     if look.glow {
-        draw_glow(b, area, pct, f, look, c, edge);
+        draw_glow(b, area, pct, i, look, c, edge, true);
     }
-    if look.bars {
-        draw_bars(b, area, f, look, c, punch, edge);
+    if look.bottom {
+        draw_glow(b, area, pct, i, look, c, edge, false);
     }
-    if look.scope {
-        draw_scope(b, area, f, look, c, punch, edge);
+    if look.chase {
+        draw_chase(b, bar, pct, f, i, look, c);
     }
-}
-
-/// Bars along the foot of the bar, one to each band; the bass bands take more of the look's bass.
-fn draw_bars(b: &mut Bitmap, a: Rect, f: &Frame, look: &Look, c: [u32; 3], punch: f32, edge: Edge) {
-    let gap = (a.w / BANDS as i32 / 6).max(1);
-    let w = ((a.w - gap * (BANDS as i32 - 1)) / BANDS as i32).max(1);
-    let used = BANDS as i32 * (w + gap) - gap;
-    let x0 = a.x + (a.w - used) / 2;
-    let top_alpha = 0.06 * look.strength.clamp(0.5, 1.6);
-    let foot_alpha = 0.34 * look.strength.clamp(0.5, 1.6);
-    for (i, &v) in f.bands.iter().enumerate() {
-        let weight = 1.0 + look.bass * (1.0 - i as f32 / BASS_BANDS as f32).max(0.0) * 0.8;
-        let level = (v * weight * look.strength * punch).clamp(0.0, 1.0);
-        let h = (level * a.h as f32 * 0.8).round() as i32;
-        let x = x0 + i as i32 * (w + gap);
-        for k in 0..h {
-            let t = k as f32 / (a.h as f32 * 0.8);
-            let alpha = foot_alpha + (top_alpha - foot_alpha) * t.min(1.0);
-            let colour = mix(c[2], c[0], t.min(1.0));
-            let y = a.y + a.h - 1 - k;
-            for xx in x..x + w {
-                blend(b, xx, y, colour, alpha * edge.at(xx));
-            }
-        }
+    if look.rings {
+        draw_rings(b, area, pct, f, look, c, centre);
     }
 }
 
-/// Three waves across the bar: the wave as it is, and two fainter ones that follow it.
-fn draw_scope(b: &mut Bitmap, a: Rect, f: &Frame, look: &Look, c: [u32; 3], punch: f32, edge: Edge) {
-    let mid = a.y as f32 + a.h as f32 / 2.0;
-    let half = a.h as f32 * 0.36;
-    let lines: [(f32, i32, f32, i32); 3] = [(1.0, 0, 0.8, 2), (0.6, 37, 0.45, 1), (0.35, 91, 0.28, 1)];
-    for (scale, shift, alpha, thick) in lines {
-        let amp = half * scale * (0.35 + 0.65 * look.strength.min(2.0)) * punch;
-        let at = |x: i32| -> f32 {
-            let pos = (x - a.x) as f32 / a.w.max(1) as f32 * (WAVE as f32 - 1.0);
-            let (i, frac) = (pos.floor() as usize, pos.fract());
-            let s = |k: usize| f.wave[(k + shift as usize * WAVE / 160) % WAVE];
-            let (p, q) = (s(i), s((i + 1).min(WAVE - 1)));
-            // Never out of the bar, however loud.
-            (mid - (p + (q - p) * frac) * amp).clamp(a.y as f32, (a.y + a.h - 2) as f32)
-        };
-        let mut last = at(a.x);
-        for x in a.x..a.x + a.w {
-            let y = at(x);
-            let (lo, hi) = (y.min(last).floor() as i32, y.max(last).ceil() as i32);
-            let colour = along(c, (x - a.x) as f32 / a.w as f32);
-            for yy in lo..=hi + thick - 1 {
-                blend(b, x, yy, colour, alpha * edge.at(x));
-            }
-            last = y;
-        }
-    }
-}
-
-/// How much the glow shows, 0 to 1: it follows how loud the music is (the bass most), flashes on every
-/// beat, and every one of the look's settings changes it: strength lifts the whole thing, bass punch decides how
-/// much the bass and the beats count. Quiet music hardly lights it; a loud hit lights it fully.
-fn glow_level(f: &Frame, look: &Look) -> f32 {
-    let mean = f.bands.iter().sum::<f32>() / BANDS as f32;
-    let energy = 0.55 * f.bass + 0.45 * mean;
-    let drive = energy * (0.6 + 0.8 * look.bass) + f.beat * look.bass * 1.1;
-    (drive * look.strength * 1.3).max(0.0).powf(1.2).clamp(0.0, 1.0)
-}
-
-/// A glow along the top edge that rises and falls with the music: higher, brighter and further down the
-/// louder it is, flashing on every beat.
-fn draw_glow(b: &mut Bitmap, a: Rect, pct: i32, f: &Frame, look: &Look, c: [u32; 3], edge: Edge) {
-    let i = glow_level(f, look);
+/// A glow along the top (or bottom) edge that rises and falls with the music: higher, brighter and further
+/// in the louder it is, flashing on every beat.
+#[allow(clippy::too_many_arguments)]
+fn draw_glow(b: &mut Bitmap, a: Rect, pct: i32, i: f32, look: &Look, c: [u32; 3], edge: Edge, top: bool) {
     let reach = (0.35 + 0.9 * i) * (0.6 + 0.4 * look.strength.min(2.0));
     let depth = (28.0 * pct as f32 / 100.0 * reach).round() as i32;
+    let y_of = |row: i32| if top { a.y + row } else { a.y + a.h - 1 - row };
     for row in 0..depth {
         let t = row as f32 / depth.max(1) as f32;
         let alpha = i * (1.0 - t) * (1.0 - t) * 0.7;
         for x in a.x..a.x + a.w {
-            blend(b, x, a.y + row, along(c, (x - a.x) as f32 / a.w as f32), alpha * edge.at(x));
+            blend(b, x, y_of(row), along(c, (x - a.x) as f32 / a.w as f32), alpha * edge.at(x));
         }
     }
     // The bright line itself.
     for row in 0..2 {
         for x in a.x..a.x + a.w {
-            blend(b, x, a.y + row, along(c, (x - a.x) as f32 / a.w as f32), (0.12 + 0.85 * i) * edge.at(x));
+            blend(b, x, y_of(row), along(c, (x - a.x) as f32 / a.w as f32), (0.12 + 0.85 * i) * edge.at(x));
+        }
+    }
+}
+
+/// Rings that spread out from the middle of the play button, one for every beat, fading as they go.
+fn draw_rings(b: &mut Bitmap, a: Rect, pct: i32, f: &Frame, look: &Look, c: [u32; 3], centre: (i32, i32)) {
+    let scale = pct as f32 / 100.0;
+    let weight = (0.4 + 0.6 * look.bass).min(1.6) * look.strength.clamp(0.4, 2.0);
+    for ring in f.rings.iter().filter(|r| r.power > 0.0) {
+        let radius = 24.0 * scale + ring.age * (a.h as f32 * 1.7);
+        let thick = (3.0 + 4.0 * (1.0 - ring.age)) * scale;
+        let alpha = ring.power * (1.0 - ring.age).powf(1.6) * 0.85 * weight;
+        let colour = mix(c[0], c[2], ring.age);
+        let reach = radius + thick + 6.0 * scale;
+        let (x0, x1) = ((centre.0 as f32 - reach).floor() as i32, (centre.0 as f32 + reach).ceil() as i32);
+        for x in x0.max(a.x)..x1.min(a.x + a.w) {
+            for y in a.y..a.y + a.h {
+                let d = ((x - centre.0) as f32).hypot((y - centre.1) as f32);
+                let off = (d - radius).abs();
+                let falloff = (1.0 - off / (thick + 6.0 * scale)).clamp(0.0, 1.0);
+                blend(b, x, y, colour, alpha * falloff * falloff);
+            }
+        }
+    }
+}
+
+/// A light that runs round the edge of the bar, with a tail behind it.
+fn draw_chase(b: &mut Bitmap, bar: Rect, pct: i32, f: &Frame, i: f32, look: &Look, c: [u32; 3]) {
+    let scale = pct as f32 / 100.0;
+    let (w, h) = (bar.w as f32, bar.h as f32);
+    let perimeter = 2.0 * (w + h);
+    let head = f.chase * perimeter;
+    let tail = perimeter * 0.22;
+    let band = (14.0 * scale).max(4.0) as i32;
+    let corner = 12.0 * scale;
+    let power = (0.3 + 0.7 * i) * look.strength.clamp(0.4, 2.0).min(1.5);
+    // The rounded corners of the bar are left alone.
+    let inside = |x: i32, y: i32| -> bool {
+        let (fx, fy) = ((x - bar.x) as f32, (y - bar.y) as f32);
+        let near = |p: f32, size: f32| {
+            if p < corner {
+                corner - p
+            } else if p > size - corner {
+                p - (size - corner)
+            } else {
+                0.0
+            }
+        };
+        let (dx, dy) = (near(fx, w), near(fy, h));
+        dx == 0.0 || dy == 0.0 || dx.hypot(dy) <= corner
+    };
+    let mut put = |x: i32, y: i32, d: i32, s: f32| {
+        // How far behind the head this point of the edge is.
+        let behind = (head - s).rem_euclid(perimeter);
+        if behind > tail {
+            return;
+        }
+        let along_tail = behind / tail;
+        let deep = 1.0 - d as f32 / band as f32;
+        let alpha = (1.0 - along_tail).powf(2.0) * deep * deep * power;
+        blend(b, x, y, along(c, along_tail), alpha);
+    };
+    for x in bar.x..bar.x + bar.w {
+        let fx = (x - bar.x) as f32;
+        for d in 0..band {
+            let (top, bottom) = (bar.y + d, bar.y + bar.h - 1 - d);
+            if inside(x, top) {
+                put(x, top, d, fx);
+            }
+            if inside(x, bottom) {
+                put(x, bottom, d, w + h + (w - fx));
+            }
+        }
+    }
+    for y in bar.y..bar.y + bar.h {
+        let fy = (y - bar.y) as f32;
+        for d in 0..band {
+            let (left, right) = (bar.x + d, bar.x + bar.w - 1 - d);
+            if inside(right, y) {
+                put(right, y, d, w + fy);
+            }
+            if inside(left, y) {
+                put(left, y, d, 2.0 * w + h + (h - fy));
+            }
         }
     }
 }
@@ -411,6 +485,38 @@ mod tests {
     }
 
     #[test]
+    fn a_beat_sends_a_ring_that_spreads_and_dies() {
+        let mut a = Analyzer::default();
+        settle(&mut a, &sine(60.0, 44_100, WINDOW, 0.03), 44_100, 40);
+        a.step(&sine(60.0, 44_100, WINDOW, 0.9), 44_100, 1.0 / 30.0, 0.5);
+        let alive: Vec<Ring> = a.frame().rings.iter().copied().filter(|r| r.power > 0.0).collect();
+        assert!(alive.iter().any(|r| r.age < 0.05 && r.power > 0.5), "a beat makes a new, strong ring: {alive:?}");
+        settle(&mut a, &vec![0.0; WINDOW], 44_100, 12);
+        let later: Vec<f32> = a.frame().rings.iter().filter(|r| r.power > 0.0).map(|r| r.age).collect();
+        assert!(later.iter().all(|&g| g > 0.2), "the rings have spread: {later:?}");
+        settle(&mut a, &vec![0.0; WINDOW], 44_100, 60);
+        assert!(a.frame().rings.iter().all(|r| r.power == 0.0), "and are gone");
+    }
+
+    #[test]
+    fn the_light_keeps_running_and_runs_faster_in_loud_music() {
+        let laps = |samples: &[f32]| {
+            let mut a = Analyzer::default();
+            let (mut total, mut last) = (0.0f32, 0.0f32);
+            for _ in 0..90 {
+                let c = a.step(samples, 44_100, 1.0 / 30.0, 0.5).chase;
+                total += (c - last).rem_euclid(1.0);
+                last = c;
+            }
+            total
+        };
+        let silent = laps(&vec![0.0; WINDOW]);
+        let loud = laps(&sine(60.0, 44_100, WINDOW, 0.9));
+        assert!(silent > 0.2, "it keeps moving: {silent}");
+        assert!(loud > silent * 1.8, "faster when loud: {loud} against {silent}");
+    }
+
+    #[test]
     fn silence_brings_everything_down_to_nothing() {
         let mut a = Analyzer::default();
         settle(&mut a, &sine(200.0, 44_100, WINDOW, 0.8), 44_100, 20);
@@ -435,11 +541,17 @@ mod tests {
         assert!(fall(0.9) > fall(0.1) * 2.0, "{} against {}", fall(0.9), fall(0.1));
     }
 
+    const CENTRE: (i32, i32) = (200, 38);
+
+    fn none() -> Look {
+        Look { glow: false, bottom: false, rings: false, chase: false, strength: 1.0, bass: 1.0 }
+    }
+
     /// A bar of one colour with a frame in it, drawn on, and what changed.
     fn painted(look: Look, f: &Frame) -> (Bitmap, Rect) {
         let mut b = Bitmap::new(400, 96, ground());
         let bar = Rect::new(8, 0, 384, 96);
-        draw(&mut b, bar, 100, f, &look);
+        draw(&mut b, bar, 100, f, &look, CENTRE);
         (b, bar)
     }
 
@@ -448,75 +560,83 @@ mod tests {
     }
 
     fn loud() -> Frame {
-        Frame { bands: [0.9; BANDS], bass: 0.9, beat: 1.0, wave: std::array::from_fn(|i| (i as f32 * 0.3).sin()) }
-    }
-
-    #[test]
-    fn every_style_thins_out_to_nothing_at_the_ends_of_the_bar_instead_of_stopping() {
-        let look = Look { bars: true, scope: true, glow: true, strength: 1.5, bass: 1.0 };
-        let (b, bar) = painted(look, &loud());
-        // How much a column differs from the bare panel, in all its pixels.
-        let diff = |p: u32, q: u32| (0..3).map(|k| ((p >> (8 * k)) & 0xff).abs_diff((q >> (8 * k)) & 0xff) as usize).sum::<usize>();
-        let ink = |x: i32| (0..96).map(|y| diff(b.get(x, y).unwrap(), ground())).sum::<usize>();
-        assert_eq!(ink(bar.x), 0, "nothing at the very edge, where the corners round off");
-        assert_eq!(ink(bar.x + bar.w - 1), 0);
-        let (near, far) = (ink(bar.x + 6), ink(bar.x + 120));
-        assert!(near < far, "faint near the edge, full further in: {near} against {far}");
-        // And it does not stop at a line: seen in steps of eight columns (the bars have gaps) it grows steadily.
-        let steps: Vec<usize> = (0..7).map(|k| (0..8).map(|j| ink(bar.x + k * 8 + j)).sum()).collect();
-        assert!(steps.windows(2).all(|w| w[1] > w[0]), "growing: {steps:?}");
-    }
-
-    #[test]
-    fn the_glow_follows_the_music_and_every_setting_changes_it() {
-        let look = Look { bars: false, scope: false, glow: true, strength: 1.0, bass: 1.0 };
-        let level = |f: &Frame, l: &Look| glow_level(f, l);
-        let quiet = Frame { bands: [0.05; BANDS], bass: 0.05, beat: 0.0, wave: [0.0; WAVE] };
-        let steady = Frame { bands: [0.25; BANDS], bass: 0.3, beat: 0.0, wave: [0.0; WAVE] };
-        let hit = Frame { beat: 1.0, ..steady.clone() };
-        assert!(level(&quiet, &look) < 0.12, "quiet music hardly lights it: {}", level(&quiet, &look));
-        assert!(level(&steady, &look) > level(&quiet, &look) * 3.0, "louder, brighter");
-        assert!(level(&hit, &look) > level(&steady, &look) + 0.25, "a beat flashes it");
-        // Strength lifts it, and a bigger bass punch makes a hit count for more.
-        assert!(level(&steady, &Look { strength: 2.0, ..look }) > level(&steady, &Look { strength: 0.5, ..look }) * 2.0);
-        let flash = |bass: f32| level(&hit, &Look { bass, ..look }) - level(&steady, &Look { bass, ..look });
-        assert!(flash(2.0) > flash(0.0) + 0.1, "{} against {}", flash(2.0), flash(0.0));
-        // And it shows: more of the bar is lit by a hit than by quiet.
-        let lit = |f: &Frame| changed(&painted(look, f).0, (0, 0), (400, 96));
-        assert!(lit(&hit) > lit(&quiet) * 2, "{} against {}", lit(&hit), lit(&quiet));
+        let mut rings = [Ring::default(); RINGS];
+        rings[0] = Ring { age: 0.25, power: 1.0 };
+        rings[1] = Ring { age: 0.55, power: 0.8 };
+        Frame { bands: [0.9; BANDS], bass: 0.9, beat: 1.0, chase: 0.1, rings }
     }
 
     #[test]
     fn nothing_is_drawn_unless_a_style_is_on() {
-        let off = Look { bars: false, scope: false, glow: false, strength: 1.0, bass: 1.0 };
-        let (b, _) = painted(off, &loud());
+        let (b, _) = painted(none(), &loud());
         assert_eq!(changed(&b, (0, 0), (400, 96)), 0);
     }
 
     #[test]
-    fn the_bars_rise_from_the_foot_the_glow_hangs_from_the_top_and_the_waves_cross_the_middle() {
-        let base = Look { bars: false, scope: false, glow: false, strength: 1.0, bass: 1.0 };
-        let (b, _) = painted(Look { bars: true, ..base }, &loud());
-        assert!(changed(&b, (8, 60), (392, 95)) > 2000, "bars at the foot");
-        assert_eq!(changed(&b, (8, 0), (392, 8)), 0, "none at the top");
-        let (b, _) = painted(Look { glow: true, ..base }, &loud());
+    fn the_top_glow_hangs_from_the_top_the_bottom_glow_rises_from_the_foot() {
+        let (b, _) = painted(Look { glow: true, ..none() }, &loud());
         assert!(changed(&b, (8, 0), (392, 8)) > 1000, "a glow at the top");
         assert_eq!(changed(&b, (8, 70), (392, 95)), 0, "none at the foot");
-        let (b, _) = painted(Look { scope: true, ..base }, &loud());
-        assert!(changed(&b, (8, 20), (392, 76)) > 300, "waves across the middle");
+        let (b, _) = painted(Look { bottom: true, ..none() }, &loud());
+        assert!(changed(&b, (8, 88), (392, 96)) > 1000, "a glow at the foot");
+        assert_eq!(changed(&b, (8, 0), (392, 25)), 0, "none at the top");
+    }
+
+    #[test]
+    fn the_rings_are_round_the_play_button_and_the_running_light_is_on_the_edge_only() {
+        let (b, _) = painted(Look { rings: true, ..none() }, &loud());
+        // A ring at 0.25 of the way: 24 + 0.25 * 94 * 1.7 = about 64 pixels from the middle.
+        let on_ring = (0..96).filter(|&y| b.get(CENTRE.0 + 64, y) != Some(ground())).count();
+        assert!(on_ring > 0, "a ring crosses the column 64 pixels from the button");
+        assert_eq!(b.get(CENTRE.0 + 3, CENTRE.1 + 3), Some(ground()), "the button itself is clear");
+        let (b, _) = painted(Look { chase: true, ..none() }, &loud());
+        let edge = changed(&b, (8, 0), (392, 6))
+            + changed(&b, (8, 90), (392, 96))
+            + changed(&b, (8, 0), (14, 96))
+            + changed(&b, (386, 0), (392, 96));
+        assert!(edge > 200, "light on the edge: {edge}");
+        assert_eq!(changed(&b, (60, 30), (340, 66)), 0, "and none in the middle");
     }
 
     #[test]
     fn a_bigger_look_draws_more_and_a_bass_hit_draws_more_when_the_bass_counts() {
-        let base = Look { bars: true, scope: false, glow: false, strength: 1.0, bass: 1.0 };
-        let mid = Frame { bands: [0.35; BANDS], bass: 0.35, beat: 0.0, wave: [0.0; WAVE] };
+        let base = Look { glow: true, bottom: true, ..none() };
+        let mid = Frame { bands: [0.35; BANDS], bass: 0.35, ..Frame::default() };
         let small = changed(&painted(Look { strength: 0.5, ..base }, &mid).0, (0, 0), (400, 96));
         let big = changed(&painted(Look { strength: 2.0, ..base }, &mid).0, (0, 0), (400, 96));
-        assert!(big > small * 3 / 2, "{big} against {small}");
+        assert!(big > small, "{big} against {small}");
         let hit = Frame { beat: 1.0, ..mid.clone() };
         let (with, without) = (Look { bass: 2.0, ..base }, Look { bass: 0.0, ..base });
         let a = changed(&painted(with, &hit).0, (0, 0), (400, 96));
         let b = changed(&painted(without, &hit).0, (0, 0), (400, 96));
         assert!(a > b, "with bass {a}, without {b}");
+    }
+
+    #[test]
+    fn the_glow_follows_the_music_and_every_setting_changes_it() {
+        let look = Look { glow: true, ..none() };
+        let quiet = Frame { bands: [0.05; BANDS], bass: 0.05, ..Frame::default() };
+        let steady = Frame { bands: [0.25; BANDS], bass: 0.3, ..Frame::default() };
+        let hit = Frame { beat: 1.0, ..steady.clone() };
+        assert!(level(&quiet, &look) < 0.12, "quiet music hardly lights it: {}", level(&quiet, &look));
+        assert!(level(&steady, &look) > level(&quiet, &look) * 3.0, "louder, brighter");
+        assert!(level(&hit, &look) > level(&steady, &look) + 0.25, "a beat flashes it");
+        assert!(level(&steady, &Look { strength: 2.0, ..look }) > level(&steady, &Look { strength: 0.5, ..look }) * 2.0);
+        let flash = |bass: f32| level(&hit, &Look { bass, ..look }) - level(&steady, &Look { bass, ..look });
+        assert!(flash(2.0) > flash(0.0) + 0.1, "{} against {}", flash(2.0), flash(0.0));
+        let lit = |f: &Frame| changed(&painted(look, f).0, (0, 0), (400, 96));
+        assert!(lit(&hit) > lit(&quiet) * 2, "{} against {}", lit(&hit), lit(&quiet));
+    }
+
+    #[test]
+    fn the_glows_thin_out_to_nothing_at_the_ends_of_the_bar_instead_of_stopping() {
+        let look = Look { glow: true, bottom: true, strength: 1.5, ..none() };
+        let (b, bar) = painted(look, &loud());
+        let diff = |p: u32, q: u32| (0..3).map(|k| ((p >> (8 * k)) & 0xff).abs_diff((q >> (8 * k)) & 0xff) as usize).sum::<usize>();
+        let ink = |x: i32| (0..96).map(|y| diff(b.get(x, y).unwrap(), ground())).sum::<usize>();
+        assert_eq!(ink(bar.x), 0, "nothing at the very edge, where the corners round off");
+        assert_eq!(ink(bar.x + bar.w - 1), 0);
+        let steps: Vec<usize> = (0..7).map(|k| (0..8).map(|j| ink(bar.x + k * 8 + j)).sum()).collect();
+        assert!(steps.windows(2).all(|w| w[1] > w[0]), "growing: {steps:?}");
     }
 }
