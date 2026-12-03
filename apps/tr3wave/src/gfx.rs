@@ -41,12 +41,20 @@ fn shade(paint: Paint, color: u32, x: i32, y: i32, w: i32, h: i32) -> u32 {
             let t = (x as f32 + 0.5) / w.max(1) as f32 * 0.75 + (y as f32 + 0.5) / h.max(1) as f32 * 0.25;
             mix(from, to, t.clamp(0.0, 1.0))
         }
-        // Flowing: the colour goes there and back again and again along the shape, and the whole pattern
-        // moves to the right as `phase` grows.
+        // Flowing: a few waves that cross each other and rings that spread from a place that wanders,
+        // like rain on a puddle, so the colour never just slides in one direction. Every wave moves a whole
+        // number of laps while `phase` goes round once, so the picture comes back to itself.
         Paint::Flow(from, to, phase) => {
-            let period = (w as f32).clamp(28.0, 200.0);
-            let u = (x as f32 + 0.5) / period - phase;
-            mix(from, to, 1.0 - (2.0 * u.rem_euclid(1.0) - 1.0).abs())
+            let tau = std::f32::consts::TAU;
+            let u = (x as f32 + 0.5) / (w as f32).clamp(28.0, 120.0);
+            let v = (y as f32 + 0.5) / (h as f32).clamp(4.0, 40.0);
+            let (cx, cy) = (0.5 + 0.4 * (tau * phase).sin(), 0.5 + 0.4 * (tau * 2.0 * phase).cos());
+            let d = ((u - cx) * 1.5).hypot(v - cy);
+            let a = (tau * (u - phase)).sin();
+            let b = (tau * (1.3 * v + 0.4 * u + 2.0 * phase)).sin();
+            let r = (tau * (2.2 * d - 3.0 * phase)).sin();
+            let c = (tau * (2.3 * u - 1.1 * v - 2.0 * phase)).sin();
+            mix(from, to, (0.5 + 0.22 * (a + b + r + c)).clamp(0.0, 1.0))
         }
         Paint::Plain => color,
     }
@@ -344,7 +352,9 @@ pub(crate) mod tests {
         let (a, b) = (row(ACCENT(), Some(0.0)), row(ACCENT(), Some(0.5)));
         assert!(a.windows(2).any(|w| w[0] != w[1]), "the colour changes along the shape");
         assert_ne!(a, b, "and moves as the phase grows");
-        assert_eq!(row(ACCENT(), Some(0.25)), row(ACCENT(), Some(1.25)), "a whole lap is the same picture");
+        let (p, q) = (row(ACCENT(), Some(0.25)), row(ACCENT(), Some(1.25)));
+        let near = |a: u32, b: u32| (0..3).all(|k| ((a >> (8 * k)) & 0xff).abs_diff((b >> (8 * k)) & 0xff) <= 2);
+        assert!(p.iter().zip(&q).all(|(&a, &b)| near(a, b)), "a whole lap is the same picture");
         assert!(row(0x336699, Some(0.5)).iter().all(|&p| p == 0x336699), "other colours do not flow");
     }
 
