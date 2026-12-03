@@ -14,7 +14,8 @@ All notable changes to tr3wave are documented here. The format follows
   sliders set *Strength*, *Bass punch* (how much the bass and the beats count) and *Smoothing* (how slowly it
   falls back), and four presets (Subtle, Balanced, Strong, See the bass) set them at once. It listens to what is
   played (a spectrum of the last 2048 samples, a beat found in the bass) and moves about thirty times a second;
-  all three are off to begin with.
+  all three are off to begin with. The effect runs the whole width of the bar and thins out smoothly to nothing
+  at both ends, so it never stops in a hard line or reaches the rounded corners.
 - **Close to the tray** under Preferences > Desktop: the close button of the window (and Alt+F4) hides it in the
   system tray instead of quitting. File > Exit and Exit in the tray icon's menu quit as before.
 - **Undo Clear the playlist** in the right-click menu of the playlist: when the playlist has been emptied (the

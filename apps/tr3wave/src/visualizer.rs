@@ -210,6 +210,24 @@ fn colours() -> [u32; 3] {
     }
 }
 
+/// How the effect thins out towards the left and right edges of the bar, so that it never ends in a
+/// hard line, and nothing reaches the rounded corners.
+#[derive(Debug, Clone, Copy)]
+struct Edge {
+    left: i32,
+    right: i32,
+    fade: i32,
+}
+
+impl Edge {
+    /// 0 at the very edge, 1 from `fade` pixels in; smooth between.
+    fn at(&self, x: i32) -> f32 {
+        let d = (x - self.left).min(self.right - 1 - x).max(0) as f32;
+        let t = (d / self.fade.max(1) as f32).clamp(0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
+    }
+}
+
 fn blend(b: &mut Bitmap, x: i32, y: i32, color: u32, alpha: f32) {
     if alpha <= 0.002 {
         return;
@@ -233,24 +251,25 @@ pub fn draw(b: &mut Bitmap, bar: Rect, pct: i32, f: &Frame, look: &Look) {
     if !look.any() || bar.w < 40 || bar.h < 20 {
         return;
     }
-    let inset = (10 * pct / 100).max(2);
-    let area = Rect::new(bar.x + inset, bar.y + 1, bar.w - 2 * inset, bar.h - 2);
+    // The whole width of the bar: it thins out to nothing at both ends instead of stopping.
+    let area = Rect::new(bar.x, bar.y + 1, bar.w, bar.h - 2);
+    let edge = Edge { left: bar.x, right: bar.x + bar.w, fade: (56 * pct / 100).max(8).min(bar.w / 3) };
     let c = colours();
     // A hit in the bass makes everything a little bigger, as much as the bass counts.
     let punch = 1.0 + look.bass * f.beat * 0.55;
     if look.glow {
-        draw_glow(b, area, pct, f, look, c);
+        draw_glow(b, area, pct, f, look, c, edge);
     }
     if look.bars {
-        draw_bars(b, area, f, look, c, punch);
+        draw_bars(b, area, f, look, c, punch, edge);
     }
     if look.scope {
-        draw_scope(b, area, f, look, c, punch);
+        draw_scope(b, area, f, look, c, punch, edge);
     }
 }
 
 /// Bars along the foot of the bar, one to each band; the bass bands take more of the look's bass.
-fn draw_bars(b: &mut Bitmap, a: Rect, f: &Frame, look: &Look, c: [u32; 3], punch: f32) {
+fn draw_bars(b: &mut Bitmap, a: Rect, f: &Frame, look: &Look, c: [u32; 3], punch: f32, edge: Edge) {
     let gap = (a.w / BANDS as i32 / 6).max(1);
     let w = ((a.w - gap * (BANDS as i32 - 1)) / BANDS as i32).max(1);
     let used = BANDS as i32 * (w + gap) - gap;
@@ -268,14 +287,14 @@ fn draw_bars(b: &mut Bitmap, a: Rect, f: &Frame, look: &Look, c: [u32; 3], punch
             let colour = mix(c[2], c[0], t.min(1.0));
             let y = a.y + a.h - 1 - k;
             for xx in x..x + w {
-                blend(b, xx, y, colour, alpha);
+                blend(b, xx, y, colour, alpha * edge.at(xx));
             }
         }
     }
 }
 
 /// Three waves across the bar: the wave as it is, and two fainter ones that follow it.
-fn draw_scope(b: &mut Bitmap, a: Rect, f: &Frame, look: &Look, c: [u32; 3], punch: f32) {
+fn draw_scope(b: &mut Bitmap, a: Rect, f: &Frame, look: &Look, c: [u32; 3], punch: f32, edge: Edge) {
     let mid = a.y as f32 + a.h as f32 / 2.0;
     let half = a.h as f32 * 0.36;
     let lines: [(f32, i32, f32, i32); 3] = [(1.0, 0, 0.8, 2), (0.6, 37, 0.45, 1), (0.35, 91, 0.28, 1)];
@@ -295,7 +314,7 @@ fn draw_scope(b: &mut Bitmap, a: Rect, f: &Frame, look: &Look, c: [u32; 3], punc
             let (lo, hi) = (y.min(last).floor() as i32, y.max(last).ceil() as i32);
             let colour = along(c, (x - a.x) as f32 / a.w as f32);
             for yy in lo..=hi + thick - 1 {
-                blend(b, x, yy, colour, alpha);
+                blend(b, x, yy, colour, alpha * edge.at(x));
             }
             last = y;
         }
@@ -303,20 +322,20 @@ fn draw_scope(b: &mut Bitmap, a: Rect, f: &Frame, look: &Look, c: [u32; 3], punc
 }
 
 /// A glow along the top edge that rises with the bass and with every beat.
-fn draw_glow(b: &mut Bitmap, a: Rect, pct: i32, f: &Frame, look: &Look, c: [u32; 3]) {
+fn draw_glow(b: &mut Bitmap, a: Rect, pct: i32, f: &Frame, look: &Look, c: [u32; 3], edge: Edge) {
     let i = ((0.25 + f.bass * 0.5 * look.bass.max(0.4) + f.beat * 0.8 * look.bass) * look.strength).clamp(0.0, 1.0);
     let depth = (28.0 * pct as f32 / 100.0 * (0.6 + 0.4 * look.strength.min(2.0))).round() as i32;
     for row in 0..depth {
         let t = row as f32 / depth.max(1) as f32;
         let alpha = i * (1.0 - t) * (1.0 - t) * 0.55;
         for x in a.x..a.x + a.w {
-            blend(b, x, a.y + row, along(c, (x - a.x) as f32 / a.w as f32), alpha);
+            blend(b, x, a.y + row, along(c, (x - a.x) as f32 / a.w as f32), alpha * edge.at(x));
         }
     }
     // The bright line itself.
     for row in 0..2 {
         for x in a.x..a.x + a.w {
-            blend(b, x, a.y + row, along(c, (x - a.x) as f32 / a.w as f32), 0.35 + 0.6 * i);
+            blend(b, x, a.y + row, along(c, (x - a.x) as f32 / a.w as f32), (0.35 + 0.6 * i) * edge.at(x));
         }
     }
 }
@@ -418,6 +437,22 @@ mod tests {
 
     fn loud() -> Frame {
         Frame { bands: [0.9; BANDS], bass: 0.9, beat: 1.0, wave: std::array::from_fn(|i| (i as f32 * 0.3).sin()) }
+    }
+
+    #[test]
+    fn every_style_thins_out_to_nothing_at_the_ends_of_the_bar_instead_of_stopping() {
+        let look = Look { bars: true, scope: true, glow: true, strength: 1.5, bass: 1.0 };
+        let (b, bar) = painted(look, &loud());
+        // How much a column differs from the bare panel, in all its pixels.
+        let diff = |p: u32, q: u32| (0..3).map(|k| ((p >> (8 * k)) & 0xff).abs_diff((q >> (8 * k)) & 0xff) as usize).sum::<usize>();
+        let ink = |x: i32| (0..96).map(|y| diff(b.get(x, y).unwrap(), ground())).sum::<usize>();
+        assert_eq!(ink(bar.x), 0, "nothing at the very edge, where the corners round off");
+        assert_eq!(ink(bar.x + bar.w - 1), 0);
+        let (near, far) = (ink(bar.x + 6), ink(bar.x + 120));
+        assert!(near < far, "faint near the edge, full further in: {near} against {far}");
+        // And it does not stop at a line: seen in steps of eight columns (the bars have gaps) it grows steadily.
+        let steps: Vec<usize> = (0..7).map(|k| (0..8).map(|j| ink(bar.x + k * 8 + j)).sum()).collect();
+        assert!(steps.windows(2).all(|w| w[1] > w[0]), "growing: {steps:?}");
     }
 
     #[test]
