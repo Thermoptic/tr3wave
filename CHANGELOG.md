@@ -13,8 +13,10 @@ All notable changes to tr3wave are documented here. The format follows
   Playlist*, *Date*, *Time*, *Number of tracks* and *Total length*. Click a chip in the row to take it
   away, click one below to add it, drag a chip to put it elsewhere. A separator (`_`, `-`, a space or
   nothing) goes between them, and a preview shows the name the next file will get. *Generate name*
-  makes up a few words from the tracks: the artist that comes back most ("Air Mix"), two that share the
-  list ("Air and Justice"), three ("A, B and C"), or else the folder they are in. The default is what it
+  makes up a few words from the tracks, from their tags when they are read: an album ("Justice Cross"),
+  the artist that comes back most ("Air Mix"), two that share the list ("Air and Justice"), three
+  ("A, B and C"), a genre and decade ("90s Electronic Mix"), or else the folder they are in (not a folder
+  that says nothing, like Music or Downloads), or "Mixed Tracks". The default is what it
   always was, `Playlist_<n>tracks_<dd-mm-yyyy>.m3u`.
 
 ### Changed

@@ -138,58 +138,121 @@ pub fn clean(name: &str) -> String {
     kept.chars().take(80).collect::<String>().trim_end().to_string()
 }
 
-/// A name for a playlist, made up from its tracks (`(title shown, where the file is)`): the artist
-/// that comes back most, two that share it, or else the folder they are in. A few words.
-pub fn generate(tracks: &[(String, String)]) -> String {
+/// What a track tells about itself, for making up a name.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Track {
+    /// The title as the playlist shows it (`Artist - Title` when nothing better is known).
+    pub shown: String,
+    /// Where the file is.
+    pub location: String,
+    /// From the tags, when they have been read.
+    pub artist: Option<String>,
+    pub album: Option<String>,
+    pub genre: Option<String>,
+    pub year: Option<String>,
+}
+
+/// Folders that say nothing about what is in them.
+const PLAIN_FOLDERS: [&str; 16] = [
+    "music",
+    "musik",
+    "musique",
+    "songs",
+    "song",
+    "audio",
+    "mp3",
+    "mp3s",
+    "my music",
+    "downloads",
+    "download",
+    "desktop",
+    "documents",
+    "temp",
+    "tmp",
+    "new folder",
+];
+
+/// A name for a playlist, made up from its tracks. It looks for what most of them share, in this
+/// order: an album, the artist that comes back most, two or three artists that share the list, a
+/// genre (with the decade), the decade, the folder they are in; else it says they are mixed.
+pub fn generate(tracks: &[Track]) -> String {
     if tracks.is_empty() {
         return String::new();
     }
-    let mut count: HashMap<String, (usize, String)> = HashMap::new();
-    for (title, _) in tracks {
-        if let Some(artist) = artist_of(title) {
-            let entry = count.entry(artist.to_lowercase()).or_insert((0, artist));
-            entry.0 += 1;
-        }
-    }
-    let mut artists: Vec<(usize, String)> = count.into_values().collect();
-    artists.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
     let total = tracks.len();
     let share = |n: usize| n * 100 / total;
+    let artists = ranked(tracks.iter().filter_map(artist_of));
+    let album = dominant(tracks.iter().filter_map(|t| t.album.as_deref().map(str::trim).filter(|a| !a.is_empty()).map(String::from)));
+    let decade = dominant(tracks.iter().filter_map(|t| decade_of(t.year.as_deref()?)));
+    let genre = dominant(tracks.iter().filter_map(|t| t.genre.as_deref().map(str::trim).filter(|g| !g.is_empty()).map(String::from)));
     let name = match artists.as_slice() {
-        [(n, a), ..] if share(*n) >= 60 => format!("{a} Mix"),
+        [(n, a), ..] if share(*n) >= 60 => match &album {
+            Some((album, k)) if share(*k) >= 80 => format!("{a} {album}"),
+            _ => format!("{a} Mix"),
+        },
+        _ if album.as_ref().is_some_and(|(_, k)| share(*k) >= 80) => album.as_ref().map(|(a, _)| a.clone()).unwrap_or_default(),
         [(n1, a), (n2, b), ..] if share(n1 + n2) >= 70 => format!("{a} and {b}"),
         [(_, a), (_, b), (_, c), ..] if share(artists.iter().take(3).map(|x| x.0).sum()) >= 50 => format!("{a}, {b} and {c}"),
-        _ => match common_folder(tracks) {
-            Some(folder) => folder,
-            None => "Mixed Tracks".to_string(),
+        _ => match (&genre, &decade) {
+            (Some((genre, k)), decade) if share(*k) >= 60 => match decade {
+                Some((d, n)) if share(*n) >= 60 => format!("{d} {genre} Mix"),
+                _ => format!("{genre} Mix"),
+            },
+            (_, Some((d, n))) if share(*n) >= 60 => format!("{d} Mix"),
+            _ => common_folder(tracks).unwrap_or_else(|| "Mixed Tracks".to_string()),
         },
     };
     clean(&name)
 }
 
-/// The artist of a title shown as `Artist - Title` (a track number in front of it is dropped).
-fn artist_of(title: &str) -> Option<String> {
-    let (artist, _) = title.split_once(" - ")?;
+/// The artist of a track: from its tags, else from a title shown as `Artist - Title` (a track
+/// number in front of it is dropped).
+fn artist_of(t: &Track) -> Option<String> {
+    if let Some(a) = t.artist.as_deref().map(str::trim).filter(|a| !a.is_empty()) {
+        return Some(a.to_string());
+    }
+    let (artist, _) = t.shown.split_once(" - ")?;
     let artist = artist.trim().trim_start_matches(|c: char| c.is_ascii_digit() || matches!(c, '.' | ' ' | '-' | '_')).trim();
     (!artist.is_empty()).then(|| artist.to_string())
 }
 
-/// The name of the folder all the tracks are in, when they are in one.
-fn common_folder(tracks: &[(String, String)]) -> Option<String> {
+/// `90s` for a year in the nineties; None for something that is not a year.
+fn decade_of(year: &str) -> Option<String> {
+    let y: u32 = year.trim().get(..4)?.parse().ok()?;
+    (1900..2100).contains(&y).then(|| format!("{:02}s", y % 100 / 10 * 10))
+}
+
+/// The values by how often they come, the most often first (a tie: by name); case is ignored.
+fn ranked(values: impl Iterator<Item = String>) -> Vec<(usize, String)> {
+    let mut count: HashMap<String, (usize, String)> = HashMap::new();
+    for v in values {
+        count.entry(v.to_lowercase()).or_insert((0, v)).0 += 1;
+    }
+    let mut v: Vec<(usize, String)> = count.into_values().collect();
+    v.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    v
+}
+
+/// The value that comes most often, and how many times.
+fn dominant(values: impl Iterator<Item = String>) -> Option<(String, usize)> {
+    ranked(values).into_iter().next().map(|(n, v)| (v, n))
+}
+
+/// The name of the folder all the tracks are in, when there is one and it says something.
+fn common_folder(tracks: &[Track]) -> Option<String> {
     let folder = |location: &str| -> Option<String> {
         if location.contains("://") {
             return None;
         }
-        let parent = std::path::Path::new(location).parent()?;
-        Some(parent.to_string_lossy().to_lowercase())
+        Some(std::path::Path::new(location).parent()?.to_string_lossy().to_lowercase())
     };
-    let first = folder(&tracks[0].1)?;
-    if !tracks.iter().all(|(_, l)| folder(l).as_deref() == Some(first.as_str())) {
+    let first = folder(&tracks[0].location)?;
+    if !tracks.iter().all(|t| folder(&t.location).as_deref() == Some(first.as_str())) {
         return None;
     }
-    let name = std::path::Path::new(&tracks[0].1).parent()?.file_name()?.to_string_lossy().replace(['_', '.'], " ");
+    let name = std::path::Path::new(&tracks[0].location).parent()?.file_name()?.to_string_lossy().replace(['_', '.'], " ");
     let name = name.trim().to_string();
-    (!name.is_empty()).then_some(name)
+    (!name.is_empty() && !PLAIN_FOLDERS.contains(&name.to_lowercase().as_str())).then_some(name)
 }
 
 #[cfg(test)]
@@ -200,8 +263,20 @@ mod tests {
         Facts { tracks: 11, length_ms: 3_647_000, when: (2026, 12, 3, 14, 32), generated: "Air Mix".into() }
     }
 
-    fn t(title: &str, location: &str) -> (String, String) {
-        (title.to_string(), location.to_string())
+    fn t(title: &str, location: &str) -> Track {
+        Track { shown: title.to_string(), location: location.to_string(), ..Track::default() }
+    }
+
+    fn tagged(artist: &str, album: &str, genre: &str, year: &str) -> Track {
+        let some = |s: &str| (!s.is_empty()).then(|| s.to_string());
+        Track {
+            shown: "x".into(),
+            location: "/m/x.mp3".into(),
+            artist: some(artist),
+            album: some(album),
+            genre: some(genre),
+            year: some(year),
+        }
     }
 
     #[test]
@@ -244,6 +319,28 @@ mod tests {
         let folder = vec![t("no artist here", "/music/Summer_Hits/1.mp3"), t("nor here", "/music/Summer_Hits/2.mp3")];
         assert_eq!(generate(&folder), "Summer Hits", "no artists: the folder they are in");
         assert_eq!(generate(&[]), "");
+    }
+
+    #[test]
+    fn the_tags_are_used_and_a_folder_that_says_nothing_is_not() {
+        // Everything in D:\Music: the folder says nothing, the tags do.
+        let loose = |n: u32| Track { shown: format!("song {n}"), location: format!("D:\\Music\\{n}.mp3"), ..Track::default() };
+        let nothing: Vec<_> = (0..4).map(loose).collect();
+        assert_eq!(generate(&nothing), "Mixed Tracks", "not \"Music\"");
+        let rock: Vec<_> =
+            (0..5).map(|i| Track { genre: Some("Electronic".into()), year: Some(format!("199{i}-05-01")), ..loose(i) }).collect();
+        assert_eq!(generate(&rock), "90s Electronic Mix");
+        let decade_only: Vec<_> = (0..4).map(|i| Track { year: Some("2004".into()), ..loose(i) }).collect();
+        assert_eq!(generate(&decade_only), "00s Mix");
+        let album: Vec<_> = (0..5).map(|i| Track { artist: Some("Justice".into()), album: Some("Cross".into()), ..loose(i) }).collect();
+        assert_eq!(generate(&album), "Justice Cross", "one artist, one album");
+        let tags: Vec<_> = (0..4).map(|_| tagged("Daft Punk", "", "", "")).collect();
+        assert_eq!(generate(&tags), "Daft Punk Mix", "the artist from the tag, with no \" - \" in the title");
+        let an_album: Vec<_> = ["A", "B", "C", "D", "E", "F"]
+            .iter()
+            .map(|a| Track { artist: Some(a.to_string()), album: Some("Compilation".into()), ..loose(1) })
+            .collect();
+        assert_eq!(generate(&an_album), "Compilation", "many artists on one album: the album");
     }
 
     #[test]

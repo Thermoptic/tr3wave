@@ -490,7 +490,20 @@ impl Model {
             q::Facts::example(when)
         } else {
             let entries = self.playlist.entries();
-            let tracks: Vec<(String, String)> = entries.iter().map(|e| (e.display.clone(), e.location.clone())).collect();
+            let tracks: Vec<q::Track> = entries
+                .iter()
+                .map(|e| {
+                    let m = e.meta.as_deref();
+                    q::Track {
+                        shown: e.display.clone(),
+                        location: e.location.clone(),
+                        artist: m.and_then(|m| m.artist.clone().or_else(|| m.album_artist.clone())),
+                        album: m.and_then(|m| m.album.clone()),
+                        genre: m.and_then(|m| m.genre.clone()),
+                        year: m.and_then(|m| m.year.clone()),
+                    }
+                })
+                .collect();
             q::Facts {
                 tracks: entries.len(),
                 length_ms: entries.iter().filter_map(|e| e.length_ms).sum(),
