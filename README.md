@@ -19,6 +19,12 @@ tr3wave has its own look and no title bar of the system: the window and its dial
 by the program itself, with round corners. Folders are read from the disk as they are (no tags
 are read and no library has to be scanned), so a folder you add is there at once.
 
+## Download
+
+Each release is a portable Windows zip on the
+[Releases](https://github.com/Thermoptic/tr3wave/releases) page: unpack it anywhere (a memory
+stick works) and start `tr3wave.exe`. Nothing is installed.
+
 ## The window
 
 | Part | What it does |
@@ -27,7 +33,7 @@ are read and no library has to be scanned), so a folder you add is there at once
 | **Files** (middle) | The folders and music files inside the picked folder, by name or by date. |
 | **Playlist** (right) | What plays: Name, Time and Modified, ordered by a click on a heading. |
 | **Player bar** (foot) | Heart, shuffle, previous, play/pause, next, repeat, a seek bar and the volume. |
-| **Menus and toolbar** (top) | File, Edit, View, Playback, Tools, Help; back, forward and up; the equalizer; light and dark; full screen. |
+| **Menus and toolbar** (top) | File, Edit, View, Playback, Tools, Help; Play, Add to playlist and Clear; back, forward and up with the path of the folder; the equalizer; light and dark; full screen. |
 
 The borders between the columns can be dragged, and a double click puts them back.
 
@@ -67,10 +73,32 @@ The borders between the columns can be dragged, and a double click puts them bac
   shows its selected rows: the mark drains out of one column and fills the other in a split
   second, and Tab brings back the row marked last there (or the top one).
 - **Save** the playlist, or **Save Quick Playlist** in one click to your Default Playlist
-  Location. The file is named as you like (Preferences > Media Library > Playlist filename format:
-  chips for a made-up name, the date, the time, the number of tracks and the length, dragged into
-  order); to begin with it is `Playlist_<tracks>tracks_<date>.m3u`. **Copy playlist to clipboard** puts
-  every file on the clipboard to paste into a folder.
+  Location (see [File names of quick playlists](#file-names-of-quick-playlists)).
+  **Copy playlist to clipboard** puts every file on the clipboard to paste into a folder.
+
+## File names of quick playlists
+
+*Preferences > Media Library > Playlist filename format* decides what **Save Quick Playlist**
+calls its file. The name is built from parts, shown as chips:
+
+| Part | Gives, for example |
+| --- | --- |
+| **Generate name** | a few words made up from the tracks: `Air Mix`, `Air and Justice`, `Justice Cross`, `90s Electronic Mix` |
+| **The word Playlist** | `Playlist` |
+| **Date** | `03-12-2026` |
+| **Time** | `14-32` |
+| **Number of tracks** | `11tracks` |
+| **Total length** | `1h00m` |
+
+Click a chip in the row to take it away, click one under it to add it, and **drag** the chips to
+put them in the order they are written. Pick what goes between them (`_`, `-`, a space or nothing),
+and **Preview of filename** shows the name the next file will get. To begin with it is
+`Playlist_<tracks>tracks_<date>.m3u`.
+
+*Generate name* looks at the tags of the tracks (and at the titles when the tags are not read
+yet) for what most of them share: an album, the artist that comes back most, two or three
+artists, a genre and decade, or the folder they are in (never a folder that says nothing, like
+Music or Downloads); if there is nothing, `Mixed Tracks`.
 
 ## Jump: search a column
 
@@ -93,7 +121,8 @@ the files are named:
 - **Random order**: the files are shuffled first and then numbered, for a player that should
   not play them in a row (a shuffle iPod, say).
 
-The copying runs in the background with a count in the window and can be stopped. A file that
+A preview shows five examples of the new names. The copying runs in the background with a count
+in the window and can be stopped. A file that
 cannot be copied is counted and the rest go on, and a file is never copied onto itself.
 
 ## The player bar
@@ -108,8 +137,11 @@ F11 (Esc leaves it).
 
 - **20 themes**, fourteen light and six dark: tr3wave (the default; gradient accent) first, then the light ones: Ember, Ocean, Forest, Violet, Rose, Amber, Peach, Tangerine, Bondi Blue, Clean, Graphite, Grey and Latte, then the dark ones: Midnight, Charcoal, Terminal, Nord, Dracula and Frappe (Latte, Dracula and Frappe in Base16 colours). They change the window and its dialogs at once.
 - **Fonts**: pick the typeface of the whole window from the ones the system has. JetBrains
-  Mono comes with the program and is the default, and the text size of the menus, the columns and the player bar
-  is set separately. Three switches under Preferences > Font, off to begin with, make small text clearer: even letter spacing, ClearType-style edges and stronger thin strokes.
+  Mono comes with the program and is the default, and the text size of the menus, the columns
+  and the player bar is set separately. Three switches under Preferences > Font, off to begin
+  with, make small text clearer: *even letter spacing* (letters on thirds of a pixel, so none run
+  together), *ClearType-style text* (sharper edges on an LCD screen) and *stronger text* (thin
+  strokes drawn darker).
 - **Preferences** has sections in groups (Look, Sound, System): every setting is a row with
   its name, a line saying what it does and its control, with switches, sliders and a gallery of
   themes.
@@ -144,7 +176,7 @@ with presets, crossfade, playlists (`.m3u`, `.m3u8`, `.pls`) and CUE sheets.
 tr3wave is portable: everything it keeps (settings, theme, the folders you added, the playlist,
 bookmarks, history) is written to files **beside `tr3wave.exe`**. Copy the whole folder to a
 memory stick and it remembers everything in another computer. The first time it runs beside its
-own folder it takes along what an earlier version kept in `%APPDATA%	r3wave` (that copy is left
+own folder it takes along what an earlier version kept in `%APPDATA%\tr3wave` (that copy is left
 as it was).
 
 - Paths on the same drive as the program are kept without the drive letter, so a music folder
@@ -155,7 +187,7 @@ as it was).
   under Tools > Folders and groups > Also in the column (nothing is deleted).
 - Music on another drive is kept with its real path, and is found only where that drive is.
 - If the folder cannot be written to (a program folder of the system), the settings are kept in
-  `%APPDATA%	r3wave` as before. Start with `/INIDIR=<folder>` to use any other folder, for a test
+  `%APPDATA%\tr3wave` as before. Start with `/INIDIR=<folder>` to use any other folder, for a test
   copy that leaves yours alone.
 
 ## Settings files
