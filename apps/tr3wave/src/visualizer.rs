@@ -73,6 +73,8 @@ pub struct Analyzer {
     peak: f32,
     /// The bass as it is on average, to tell a hit from a steady note.
     bass_avg: f32,
+    /// How strongly the colour pulses now: 1 on a beat, then quickly down.
+    pulse: f32,
     /// Seconds since the last beat, and since the last ring.
     since_beat: f32,
     since_ring: f32,
@@ -109,20 +111,23 @@ impl Analyzer {
             // Up at once, down as slowly as smoothing says.
             self.frame.bands[i] = if now[i] >= held { now[i] } else { held * fall + now[i] * (1.0 - fall) };
         }
-        // The bass, and a beat: a hit well over what the bass has been, judged on the sound itself and
-        // not on the levelled bands, which a loud hit lifts too.
+        // The bass, and a beat: a hit well over what the bass has been. A beat is judged on the newest
+        // few milliseconds of the sound itself (low-passed, so a kick and not a hi-hat), not on the
+        // spectrum, whose long window smears a hit and shows it late.
         let bass = now[..BASS_BANDS].iter().sum::<f32>() / BASS_BANDS as f32;
-        let bass_raw = raw[..BASS_BANDS].iter().sum::<f32>() / BASS_BANDS as f32;
+        let bass_raw = kick_level(samples, rate);
         self.since_beat += dt;
         self.since_ring += dt;
-        let beat = bass_raw > self.bass_avg * 1.35 + 1e-4 && bass > 0.15 && self.since_beat > 0.14;
+        let beat = bass_raw > self.bass_avg * 1.5 + 0.01 && self.since_beat > 0.14;
         if beat {
             self.frame.beat = 1.0;
             self.since_beat = 0.0;
         } else {
             self.frame.beat *= per_frame(0.82);
         }
-        self.bass_avg += (bass_raw - self.bass_avg) * (1.0 - per_frame(0.9));
+        // The pulse jumps up with the hit and is gone again in a tenth of a second.
+        self.pulse = if beat { 1.0 } else { self.pulse * per_frame(0.6) };
+        self.bass_avg += (bass_raw - self.bass_avg) * (1.0 - per_frame(0.8));
         self.frame.bass = if bass >= self.frame.bass { bass } else { self.frame.bass * fall + bass * (1.0 - fall) };
         // Rings: one for every beat, and a gentle one now and then when the music is loud without any.
         for r in self.frame.rings.iter_mut().filter(|r| r.power > 0.0) {
@@ -145,13 +150,33 @@ impl Analyzer {
             }
         }
         // The colour pulses with the music: lifted by a hit and by how much bass there is.
-        self.frame.flow = (0.6 * self.frame.beat + 0.7 * self.frame.bass).clamp(0.0, 1.0);
+        self.frame.flow = (self.pulse + 0.1 * self.frame.bass).clamp(0.0, 1.0);
         &self.frame
     }
 
     pub fn frame(&self) -> &Frame {
         &self.frame
     }
+}
+
+/// How loud the kick is right now: the level of the newest ~9 ms of the samples after a low-pass at
+/// about 150 Hz.
+fn kick_level(samples: &[f32], rate: u32) -> f32 {
+    if rate == 0 || samples.is_empty() {
+        return 0.0;
+    }
+    let a = 1.0 - (-std::f32::consts::TAU * 150.0 / rate as f32).exp();
+    let from = samples.len().saturating_sub(1024);
+    let tail = samples.len().saturating_sub((rate as usize * 9 / 1000).max(8));
+    let (mut y, mut sum, mut n) = (0.0f32, 0.0f32, 0usize);
+    for (i, &x) in samples[from..].iter().enumerate() {
+        y += a * (x - y);
+        if from + i >= tail {
+            sum += y * y;
+            n += 1;
+        }
+    }
+    (sum / n.max(1) as f32).sqrt()
 }
 
 /// How loud each frequency of the last [`WINDOW`] samples is (the first half of the bins).
@@ -443,6 +468,19 @@ mod tests {
         settle(&mut a, &vec![0.0; WINDOW], 44_100, 90);
         let later = a.frame().flow;
         assert!(later < 0.05, "and it settles again: {later}");
+    }
+
+    #[test]
+    fn a_kick_at_the_very_end_of_the_window_is_a_beat_at_once() {
+        let mut a = Analyzer::default();
+        settle(&mut a, &vec![0.0; WINDOW], 44_100, 10);
+        let mut w = vec![0.0f32; WINDOW];
+        for (i, x) in w[WINDOW - 400..].iter_mut().enumerate() {
+            *x = 0.8 * (std::f32::consts::TAU * 55.0 * i as f32 / 44_100.0).sin().max(-0.2);
+        }
+        let f = a.step(&w, 44_100, 1.0 / 30.0, 0.5).clone();
+        assert_eq!(f.beat, 1.0, "the hit shows in the frame that has it");
+        assert!(f.flow > 0.9, "and the colour pulses with it: {}", f.flow);
     }
 
     #[test]
