@@ -1197,6 +1197,8 @@ impl ApplicationHandler<AppEvent> for ShellWindow {
                 return;
             }
         };
+        #[cfg(windows)]
+        crate::platform::keep_frame_hidden(&window);
         match Surface::soft(&window) {
             Ok(s) => self.surface = Some(s),
             Err(e) => {

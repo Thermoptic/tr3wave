@@ -18,7 +18,7 @@ use winit::window::{Window, WindowId};
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]
-pub use windows::{use_parent_console, Platform};
+pub use windows::{keep_frame_hidden, use_parent_console, Platform};
 
 #[cfg(linux_like)]
 pub mod wayland;

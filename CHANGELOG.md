@@ -10,6 +10,11 @@ All notable changes to tr3wave are documented here. The format follows
 
 - **Pixelify Sans comes with the program** (SIL Open Font License, `apps/tr3wave/assets/fonts`) as a pixel typeface to try: it is in the Font list of Preferences, among the text typefaces, on any computer.
 
+### Fixed
+
+- No white title bar appears at the top in full screen when another window is picked: Windows no longer
+  paints a frame on the player when it loses the focus.
+
 ### Changed
 
 - **Visualizer**: *Flowing colour* is now *Pulsing colour*. The heart, the play button and the time bar keep

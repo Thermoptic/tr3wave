@@ -208,6 +208,29 @@ fn appbar(hwnd: HWND) -> APPBARDATA {
     APPBARDATA { cbSize: size_of::<APPBARDATA>() as u32, hWnd: hwnd, ..unsafe { std::mem::zeroed() } }
 }
 
+/// Keeps Windows from drawing a title bar on a window that has none: when another window is picked, the
+/// system repaints the frame of the one that lost the focus, and in full screen that showed a white bar at
+/// the top. The window's own drawing is all there is.
+pub fn keep_frame_hidden(window: &Window) {
+    use windows_sys::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{WM_NCACTIVATE, WM_NCPAINT};
+    unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wparam: usize, lparam: isize, _id: usize, _data: usize) -> isize {
+        // SAFETY: the default handling of a message this window was sent; -1 as `lparam` of WM_NCACTIVATE
+        // tells it to leave the frame unpainted.
+        unsafe {
+            match msg {
+                WM_NCPAINT => 0,
+                WM_NCACTIVATE => DefSubclassProc(hwnd, msg, wparam, -1),
+                _ => DefSubclassProc(hwnd, msg, wparam, lparam),
+            }
+        }
+    }
+    if let Some(hwnd) = hwnd(window) {
+        // SAFETY: a live window of this thread; the procedure lives as long as the program.
+        unsafe { SetWindowSubclass(hwnd, Some(proc), 1, 0) };
+    }
+}
+
 fn hwnd(w: &Window) -> Option<HWND> {
     use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
     match w.window_handle().ok()?.as_raw() {
