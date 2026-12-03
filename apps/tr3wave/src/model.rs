@@ -1304,6 +1304,16 @@ impl Model {
 
     // --- commands ---------------------------------------------------------------
 
+    /// The window's close button (or Alt+F4): quits, or with "Close to the tray" hides the windows in the tray.
+    pub fn close_window(&mut self) {
+        if self.settings().close_to_tray && !self.quit {
+            self.in_tray = true;
+            self.ui.push(UiReq::Layout);
+        } else {
+            self.exec(Command::Exit);
+        }
+    }
+
     pub fn exec(&mut self, cmd: Command) {
         use Command as C;
         match cmd {
@@ -2177,6 +2187,23 @@ mod tests {
         m.exec(Command::PlRemoveSelected);
         assert_eq!(m.playlist.len(), 2);
         assert!(!m.can_undo_clear());
+    }
+
+    #[test]
+    fn the_close_button_hides_the_window_in_the_tray_only_when_asked_and_exit_always_quits() {
+        let mut m = with_songs(1);
+        m.close_window();
+        assert!(m.quit && !m.in_tray, "by default the close button quits");
+        let mut m = with_songs(1);
+        m.settings_mut().close_to_tray = true;
+        m.close_window();
+        assert!(!m.quit && m.in_tray, "with Close to the tray the windows hide");
+        assert!(matches!(m.ui.pop(), Some(UiReq::Layout)));
+        assert!(m.media_snapshot().tray, "and the tray icon is there to bring them back");
+        m.exec(Command::Exit);
+        assert!(m.quit, "File > Exit and the tray's Exit still quit");
+        m.close_window();
+        assert!(m.quit, "and a close after that is not turned into a hide");
     }
 
     #[test]

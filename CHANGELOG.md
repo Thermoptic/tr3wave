@@ -8,6 +8,8 @@ All notable changes to tr3wave are documented here. The format follows
 
 ### Added
 
+- **Close to the tray** under Preferences > Desktop: the close button of the window (and Alt+F4) hides it in the
+  system tray instead of quitting. File > Exit and Exit in the tray icon's menu quit as before.
 - **Undo Clear the playlist** in the right-click menu of the playlist: when the playlist has been emptied (the
   Clear button, or every row selected and deleted) it brings every track back, in the same order. The item is
   grey unless the playlist was just emptied and nothing has been added since.

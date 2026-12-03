@@ -145,6 +145,9 @@ F11 (Esc leaves it).
 - **Preferences** has sections in groups (Look, Sound, System): every setting is a row with
   its name, a line saying what it does and its control, with switches, sliders and a gallery of
   themes.
+- **Tray**: *Icon in the system tray*, *Minimize to the tray* and *Close to the tray* (Preferences >
+  Desktop) keep the player by the clock. With the last one the close button hides the window; quit
+  with File > Exit or Exit in the tray icon's menu.
 - **Dialogs** (Preferences, Folders & Groups, Copy playlist to device, File info, History) are
   separate windows with round corners; a press on bare background moves them.
 

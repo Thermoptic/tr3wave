@@ -787,7 +787,7 @@ impl ShellWindow {
         match layout.window_button_at(x, y) {
             Some(WinBtn::Minimize) => self.model.exec(Command::Minimize),
             Some(WinBtn::Maximize) => self.toggle_maximize(),
-            Some(WinBtn::Close) => self.model.exec(Command::Exit),
+            Some(WinBtn::Close) => self.model.close_window(),
             None => {
                 if !self.over_title_row_gap(&layout) {
                     return false;
@@ -1225,6 +1225,11 @@ impl ApplicationHandler<AppEvent> for ShellWindow {
         }
         match event {
             WindowEvent::CloseRequested => {
+                // Closed by the system's own way (Alt+F4, the taskbar): hidden in the tray when it is asked for.
+                if self.model.settings().close_to_tray && !self.model.quit {
+                    self.model.close_window();
+                    return self.after_model(event_loop);
+                }
                 self.remember_window();
                 self.model.save_session();
                 event_loop.exit();
