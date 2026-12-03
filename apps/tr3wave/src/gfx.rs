@@ -46,15 +46,15 @@ fn shade(paint: Paint, color: u32, x: i32, y: i32, w: i32, h: i32) -> u32 {
         // number of laps while `phase` goes round once, so the picture comes back to itself.
         Paint::Flow(from, to, phase) => {
             let tau = std::f32::consts::TAU;
-            let u = (x as f32 + 0.5) / (w as f32).clamp(28.0, 120.0);
-            let v = (y as f32 + 0.5) / (h as f32).clamp(4.0, 40.0);
+            let u = (x as f32 + 0.5) / (w as f32).clamp(40.0, 160.0);
+            let v = (y as f32 + 0.5) / (h as f32).clamp(12.0, 40.0);
             let (cx, cy) = (0.5 + 0.4 * (tau * phase).sin(), 0.5 + 0.4 * (tau * 2.0 * phase).cos());
-            let d = ((u - cx) * 1.5).hypot(v - cy);
-            let a = (tau * (u - phase)).sin();
-            let b = (tau * (1.3 * v + 0.4 * u + 2.0 * phase)).sin();
-            let r = (tau * (2.2 * d - 3.0 * phase)).sin();
-            let c = (tau * (2.3 * u - 1.1 * v - 2.0 * phase)).sin();
-            mix(from, to, (0.5 + 0.22 * (a + b + r + c)).clamp(0.0, 1.0))
+            let d = ((u - cx) * 1.2).hypot(v - cy);
+            let a = (tau * (0.7 * u - phase)).sin();
+            let b = (tau * (0.6 * v + 0.3 * u + 2.0 * phase)).sin();
+            let r = (tau * (1.1 * d - 3.0 * phase)).sin();
+            let c = (tau * (1.0 * u - 0.5 * v - 2.0 * phase)).sin();
+            mix(from, to, (0.5 + 0.17 * (a + b + r + c)).clamp(0.0, 1.0))
         }
         Paint::Plain => color,
     }
