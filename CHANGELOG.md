@@ -6,6 +6,8 @@ All notable changes to tr3wave are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-03
+
 ### Added
 
 - **Visualizer** under Preferences > Look: the player bar shows the music as light, in four styles that can be
