@@ -8,6 +8,9 @@ All notable changes to tr3wave are documented here. The format follows
 
 ### Added
 
+- **Undo Clear the playlist** in the right-click menu of the playlist: when the playlist has been emptied (the
+  Clear button, or every row selected and deleted) it brings every track back, in the same order. The item is
+  grey unless the playlist was just emptied and nothing has been added since.
 - **Playlist filename format** under Preferences > Media Library: Save Quick Playlist names its file from
   the parts you pick, in the order you drag them. The parts are chips: *Generate name*, *The word
   Playlist*, *Date*, *Time*, *Number of tracks* and *Total length*. Click a chip in the row to take it

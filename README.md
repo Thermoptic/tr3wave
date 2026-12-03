@@ -59,6 +59,8 @@ The borders between the columns can be dragged, and a double click puts them bac
 - **Drag to reorder.** Press a track and drag it (or several picked ones, together) to
   another place; a line shows where it will land and the list scrolls at its edges. Pick
   several with Shift or Ctrl and a click, as in the file manager, or by dragging over the rows.
+- **Undo a clear**: if the playlist is emptied by mistake (Clear, or every row deleted), right-click
+  the empty playlist and choose **Undo Clear the playlist** to get every track back.
 - **Order the list** by a click on Name, Time or Modified; a second click turns the order round.
   Rows are numbered 01, 02 ... and Modified shows the date only.
 - **Tab** moves the keys between the files and the playlist. Only the column that has the keys

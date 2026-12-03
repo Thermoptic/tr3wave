@@ -109,6 +109,9 @@ pub struct Model {
     /// Where the track that was playing at the last close stopped: its place in
     /// the playlist and how far in (ms). Play starts there, once.
     pub resume: Option<(usize, u64)>,
+    /// The playlist as it was just before it was emptied (Clear, or Remove on every row), and the
+    /// version it had after, so that Undo is offered only while nothing has been added since.
+    cleared: Option<(Vec<Entry>, u64)>,
     pub playlist: Playlist,
     pub engine: Engine,
     pub format: Arc<Format>,
@@ -278,6 +281,7 @@ impl Model {
         library.restore(&|key| config.state(key).map(String::from));
         let keymap = crate::keymap::Keymap::load(|id| config.hotkey(id));
         let mut m = Model {
+            cleared: None,
             portable_dir,
             keymap,
             resume: None,
@@ -540,6 +544,21 @@ impl Model {
             Ok(()) => self.flash(format!("SAVED {}", path.file_name().unwrap_or_default().to_string_lossy().to_uppercase())),
             Err(e) => self.flash(format!("SAVE FAILED: {e}")),
         }
+    }
+
+    /// Runs `change` on the playlist and, when that leaves a list that had tracks in it empty,
+    /// keeps what was in it for [`Command::UndoClearPlaylist`].
+    fn emptying(&mut self, change: impl FnOnce(&mut Model)) {
+        let before: Vec<Entry> = self.playlist.entries().to_vec();
+        change(self);
+        if !before.is_empty() && self.playlist.is_empty() {
+            self.cleared = Some((before, self.playlist.version()));
+        }
+    }
+
+    /// Whether the playlist was emptied just now and nothing has been added since: then it can be got back.
+    pub fn can_undo_clear(&self) -> bool {
+        self.playlist.is_empty() && self.cleared.as_ref().is_some_and(|(_, v)| *v == self.playlist.version())
     }
 
     pub fn save_playlist_file(&self, path: &Path) -> std::io::Result<()> {
@@ -1442,22 +1461,32 @@ impl Model {
                 self.settings_mut().autoload_eq = v;
             }
             C::ClearPlaylist => {
-                self.playlist.clear();
+                self.emptying(|m| m.playlist.clear());
                 self.pl_dirty += 1;
                 self.update_next();
             }
+            C::UndoClearPlaylist => {
+                if self.can_undo_clear() {
+                    if let Some((entries, _)) = self.cleared.take() {
+                        self.playlist.extend(entries);
+                        self.playlist.cursor = 0;
+                        self.pl_dirty += 1;
+                        self.update_next();
+                    }
+                }
+            }
             C::PlRemoveSelected => {
-                self.playlist.remove_selected();
+                self.emptying(|m| m.playlist.remove_selected());
                 self.pl_dirty += 1;
                 self.update_next();
             }
             C::PlCropSelected => {
-                self.playlist.crop_selected();
+                self.emptying(|m| m.playlist.crop_selected());
                 self.pl_dirty += 1;
                 self.update_next();
             }
             C::RemoveMissing => {
-                self.playlist.remove_missing();
+                self.emptying(|m| m.playlist.remove_missing());
                 self.pl_dirty += 1;
             }
             C::PhysicallyRemove => {
@@ -2115,6 +2144,39 @@ mod tests {
         assert_eq!(m.settings().eq_bands()[0], 31);
         m.exec(Command::EqLoadDefault);
         assert_eq!(m.settings().eq_bands()[0], 10);
+    }
+
+    #[test]
+    fn an_emptied_playlist_can_be_got_back_until_something_is_added() {
+        let mut m = with_songs(3);
+        assert!(!m.can_undo_clear(), "nothing has been emptied");
+        m.exec(Command::UndoClearPlaylist);
+        assert_eq!(m.playlist.len(), 3, "an undo with nothing to undo does nothing");
+        // Clear, and get it back.
+        m.exec(Command::ClearPlaylist);
+        assert!(m.playlist.is_empty() && m.can_undo_clear());
+        m.exec(Command::UndoClearPlaylist);
+        assert_eq!(m.playlist.len(), 3);
+        assert_eq!(m.playlist.entries()[1].location, "/music/2.mp3", "the same tracks in the same order");
+        assert!(!m.can_undo_clear(), "it is not offered twice");
+        // Select everything and delete it: the same.
+        m.playlist.select_all(true);
+        m.exec(Command::PlRemoveSelected);
+        assert!(m.playlist.is_empty() && m.can_undo_clear());
+        // A track added since: no longer offered.
+        m.on_expanded(vec![Item { location: "/music/new.mp3".into(), title: None, length_ms: None }], AddMode::Append);
+        assert!(!m.can_undo_clear(), "the list is not empty");
+        m.playlist.select_all(true);
+        m.exec(Command::PlRemoveSelected);
+        assert!(m.can_undo_clear(), "emptied again: it brings back the track that was there, not the old three");
+        m.exec(Command::UndoClearPlaylist);
+        assert_eq!(m.playlist.len(), 1);
+        // Taking away only some does not empty it, so there is nothing to get back.
+        let mut m = with_songs(3);
+        m.playlist.select_only(0);
+        m.exec(Command::PlRemoveSelected);
+        assert_eq!(m.playlist.len(), 2);
+        assert!(!m.can_undo_clear());
     }
 
     #[test]

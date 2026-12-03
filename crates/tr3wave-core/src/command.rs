@@ -121,6 +121,7 @@ commands! {
     ToggleDarkMode = 50055,
     SwitchColumn = 50058,
     SwitchColumnLeft = 50059,
+    UndoClearPlaylist = 50060,
     PlSaveQuick = 50047,
 }
 

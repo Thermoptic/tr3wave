@@ -118,6 +118,12 @@ pub fn playlist_menu(model: &Model, on_row: bool) -> Vec<MenuItem> {
             MenuItem::cmd("Copy playlist to clipboard", "", C::PlCopyToClipboard),
             MenuItem::cmd("Copy playlist to device", "", C::PlCopyToDevice),
             MenuItem::cmd("Clear the playlist", "", C::ClearPlaylist),
+            // Grey until the playlist has been emptied: then it brings the tracks back.
+            if model.can_undo_clear() {
+                MenuItem::cmd("Undo Clear the playlist", "", C::UndoClearPlaylist)
+            } else {
+                MenuItem::label("Undo Clear the playlist")
+            },
             MenuItem::sep(),
             MenuItem::sub("Sort", model.sort_menu()),
         ]
@@ -536,5 +542,21 @@ mod tests {
         for pair in titles.windows(2) {
             assert!(pair[0].x + pair[0].w <= pair[1].x, "{:?} and {:?}", pair[0], pair[1]);
         }
+    }
+
+    #[test]
+    fn the_right_click_menu_of_the_playlist_offers_undo_clear_only_after_it_was_emptied() {
+        use tr3wave_core::Command;
+        let mut m = Model::for_tests();
+        let undo =
+            |m: &Model| playlist_menu(m, false).into_iter().find(|i| i.label == "Undo Clear the playlist").expect("always in the menu");
+        assert!(!undo(&m).enabled(), "nothing was emptied: grey");
+        m.on_expanded(
+            vec![tr3wave_core::plformats::Item { location: "/music/a.mp3".into(), title: Some("A".into()), length_ms: None }],
+            crate::model::AddMode::Append,
+        );
+        assert!(!undo(&m).enabled(), "a playlist with tracks: grey");
+        m.exec(Command::ClearPlaylist);
+        assert!(undo(&m).enabled(), "emptied: it can be chosen");
     }
 }
