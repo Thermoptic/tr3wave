@@ -6,6 +6,11 @@ All notable changes to tr3wave are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Visualizer**: *Flowing colour* is now *Pulsing colour*. The heart, the play button and the time bar keep
+  the colour of the theme and, all at once, lift it to a lighter shade of itself with every beat and the bass.
+
 ## [1.2.0] - 2026-12-03
 
 ### Added

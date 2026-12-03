@@ -5,7 +5,7 @@
 //! `theme.rs` themselves. Edges are smoothed by coverage, so the same code is
 //! sharp at ×1 and at ×2.
 
-use crate::theme::{flow_for, flow_phase, gradient_for};
+use crate::theme::{flow_phase, gradient_for};
 use tr3wave_draw::bitmap::mix;
 use tr3wave_draw::svg::Svgs;
 use tr3wave_draw::{Bitmap, Rect};
@@ -34,51 +34,37 @@ fn blend(b: &mut Bitmap, x: i32, y: i32, color: u32, alpha: f32) {
 }
 
 /// The colour of the pixel `(x, y)` of a `w` x `h` shape: `color`, or its place in the gradient of
-/// the theme, running from the left across to the right with a slant downwards.
+/// the theme, running from the left across to the right with a slant downwards; in both cases lifted
+/// towards a lighter shade of itself by the pulse, the same everywhere in the shape.
 fn shade(paint: Paint, color: u32, x: i32, y: i32, w: i32, h: i32) -> u32 {
-    match paint {
-        Paint::Gradient(from, to) => {
+    let (base, pulse) = match paint {
+        Paint::Gradient(from, to, pulse) => {
             let t = (x as f32 + 0.5) / w.max(1) as f32 * 0.75 + (y as f32 + 0.5) / h.max(1) as f32 * 0.25;
-            mix(from, to, t.clamp(0.0, 1.0))
+            (mix(from, to, t.clamp(0.0, 1.0)), pulse)
         }
-        // Flowing: a few waves that cross each other and rings that spread from a place that wanders,
-        // like rain on a puddle, so the colour never just slides in one direction. Every wave moves a whole
-        // number of laps while `phase` goes round once, so the picture comes back to itself.
-        Paint::Flow(from, to, phase) => {
-            let tau = std::f32::consts::TAU;
-            let u = (x as f32 + 0.5) / (w as f32).clamp(40.0, 160.0);
-            let v = (y as f32 + 0.5) / (h as f32).clamp(12.0, 40.0);
-            let (cx, cy) = (0.5 + 0.4 * (tau * phase).sin(), 0.5 + 0.4 * (tau * 2.0 * phase).cos());
-            let d = ((u - cx) * 1.2).hypot(v - cy);
-            let a = (tau * (0.7 * u - phase)).sin();
-            let b = (tau * (0.6 * v + 0.3 * u + 2.0 * phase)).sin();
-            let r = (tau * (1.1 * d - 3.0 * phase)).sin();
-            let c = (tau * (1.0 * u - 0.5 * v - 2.0 * phase)).sin();
-            mix(from, to, (0.5 + 0.17 * (a + b + r + c)).clamp(0.0, 1.0))
-        }
-        Paint::Plain => color,
+        Paint::Plain(pulse) => (color, pulse),
+    };
+    if pulse > 0.0 {
+        mix(base, mix(base, 0xffffff, 0.4), pulse.min(1.0))
+    } else {
+        base
     }
 }
 
-/// How a shape is painted.
+/// How a shape is painted; the number is how far the accent is pulsing, 0.0 to 1.0.
 #[derive(Clone, Copy)]
 enum Paint {
-    Plain,
-    Gradient(u32, u32),
-    Flow(u32, u32, f32),
+    Plain(f32),
+    Gradient(u32, u32, f32),
 }
 
-/// How `color` is painted now: flowing, when the accent is flowing and it is the accent; else in the
-/// gradient of the theme, if it is the accent; else plain.
+/// How `color` is painted now: in the gradient of the theme, if it is the accent and the theme has one;
+/// else plain; the accent also pulses while the visualizer's pulsing colour is on.
 fn paint_for(color: u32) -> Paint {
-    if let Some(phase) = flow_phase() {
-        if let Some((from, to)) = flow_for(color) {
-            return Paint::Flow(from, to, phase);
-        }
-    }
+    let pulse = if color == crate::theme::current().accent { flow_phase().unwrap_or(0.0) } else { 0.0 };
     match gradient_for(color) {
-        Some((from, to)) => Paint::Gradient(from, to),
-        None => Paint::Plain,
+        Some((from, to)) => Paint::Gradient(from, to, pulse),
+        None => Paint::Plain(pulse),
     }
 }
 
@@ -339,23 +325,23 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn the_accent_flows_along_a_shape_and_only_the_accent_does() {
-        let row = |color: u32, phase: Option<f32>| {
-            crate::theme::set_flow(phase);
+    fn the_accent_pulses_as_a_whole_and_only_the_accent_does() {
+        let row = |color: u32, pulse: Option<f32>| {
+            crate::theme::set_flow(pulse);
             let mut b = Bitmap::new(100, 4, 0x000000);
             fill_round(&mut b, 0, 0, 100, 4, 0, color);
             crate::theme::set_flow(None);
             (0..100).map(|x| b.get(x, 1).unwrap()).collect::<Vec<u32>>()
         };
         let still = row(ACCENT(), None);
-        assert!(still.iter().all(|&p| p == still[0]), "no flow, one colour in a theme of single colours");
-        let (a, b) = (row(ACCENT(), Some(0.0)), row(ACCENT(), Some(0.5)));
-        assert!(a.windows(2).any(|w| w[0] != w[1]), "the colour changes along the shape");
-        assert_ne!(a, b, "and moves as the phase grows");
-        let (p, q) = (row(ACCENT(), Some(0.25)), row(ACCENT(), Some(1.25)));
-        let near = |a: u32, b: u32| (0..3).all(|k| ((a >> (8 * k)) & 0xff).abs_diff((b >> (8 * k)) & 0xff) <= 2);
-        assert!(p.iter().zip(&q).all(|(&a, &b)| near(a, b)), "a whole lap is the same picture");
-        assert!(row(0x336699, Some(0.5)).iter().all(|&p| p == 0x336699), "other colours do not flow");
+        assert!(still.iter().all(|&p| p == still[0]), "no pulse, one colour in a theme of single colours");
+        assert_eq!(row(ACCENT(), Some(0.0)), still, "a pulse of nothing is the plain colour");
+        let full = row(ACCENT(), Some(1.0));
+        assert!(full.iter().all(|&p| p == full[0]), "the whole shape pulses at once");
+        assert_ne!(full[0], still[0], "in another shade");
+        let half = row(ACCENT(), Some(0.5))[0];
+        assert!(half != still[0] && half != full[0], "and the shade grows with the pulse");
+        assert!(row(0x336699, Some(1.0)).iter().all(|&p| p == 0x336699), "other colours do not pulse");
     }
 
     #[test]

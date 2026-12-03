@@ -341,7 +341,7 @@ impl Flag {
             Flag::VisGlow => "Top glow",
             Flag::VisBottom => "Bottom glow",
             Flag::VisRings => "Rings from the play button",
-            Flag::VisFlow => "Flowing colour",
+            Flag::VisFlow => "Pulsing colour",
         }
     }
 
@@ -365,7 +365,7 @@ impl Flag {
             Flag::VisGlow => "The top edge of the player bar glows, and flashes on every beat",
             Flag::VisBottom => "The bottom edge glows, like a light under the player",
             Flag::VisRings => "A ring spreads out from the play button on every beat",
-            Flag::VisFlow => "The colour runs along the heart, play button and time bar",
+            Flag::VisFlow => "The accent colour pulses to the beat in the heart, play button and time bar",
         }
     }
 

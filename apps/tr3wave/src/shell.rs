@@ -590,7 +590,7 @@ pub fn render(w: i32, h: i32, pct: i32, font: &mut Font, icons: &Icons, c: &Cont
         pen.text(b.x + 10, b.y + (b.h - crate::pen::size()) / 2 - 1, &name, TEXT(), b.x + 10, b.w - 32);
     }
     crate::pen::set_size(player_px);
-    // The accent flows along the heart, the play button and the time bar when the visualizer's flowing colour is on.
+    // The accent pulses in the heart, the play button and the time bar when the visualizer's pulsing colour is on.
     crate::theme::set_flow(c.vis.and_then(|(f, look)| look.flow.then_some(f.flow)));
     shellbar::draw(&mut frame, font, icons, pct, l.bar, c.bar, c.seeking);
     crate::theme::set_flow(None);

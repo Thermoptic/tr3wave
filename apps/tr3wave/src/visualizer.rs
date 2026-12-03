@@ -1,7 +1,7 @@
 //! The visualizer on the player bar (PLAYERWIN): what the music is doing, seen as light. [`Analyzer`] turns
 //! the last stretch of what was played into the bass, a beat and the loudness; [`draw`] paints it on the
 //! bar as a glow along the top or the bottom edge and rings that spread from the play button, and sets how
-//! fast the colour flows along the heart, the play button and the time bar, as much as the settings ask for.
+//! far the colour of the heart, the play button and the time bar pulses, as much as the settings ask for.
 
 use crate::theme::ACCENT;
 use crate::widgets::Rect;
@@ -40,7 +40,7 @@ pub struct Frame {
     pub bass: f32,
     /// 1 when a beat has just come (a hit in the bass), falling back to 0.
     pub beat: f32,
-    /// How far the colour has flowed along the heart, the play button and the time bar, in laps (0 to 1, then round again).
+    /// How far the colour of the heart, the play button and the time bar is lifted to a lighter shade, 0 to 1.
     pub flow: f32,
     /// The rings in the air.
     pub rings: [Ring; RINGS],
@@ -144,10 +144,8 @@ impl Analyzer {
                 self.since_ring = 0.0;
             }
         }
-        // The colour flows faster the louder the music is: about a lap in four seconds when it is quiet,
-        // one in a second when it is loud.
-        let speed = 0.25 + 0.75 * self.frame.energy();
-        self.frame.flow = (self.frame.flow + dt * speed).fract();
+        // The colour pulses with the music: lifted by a hit and by how much bass there is.
+        self.frame.flow = (0.6 * self.frame.beat + 0.7 * self.frame.bass).clamp(0.0, 1.0);
         &self.frame
     }
 
@@ -218,7 +216,7 @@ pub struct Look {
     pub bottom: bool,
     /// Rings that spread from the play button.
     pub rings: bool,
-    /// The colour of the heart, the play button and the time bar flows along them.
+    /// The colour of the heart, the play button and the time bar pulses to the music.
     pub flow: bool,
     /// How big everything is: 1.0 is the usual.
     pub strength: f32,
@@ -435,21 +433,16 @@ mod tests {
     }
 
     #[test]
-    fn the_colour_keeps_flowing_and_flows_faster_in_loud_music() {
-        let laps = |samples: &[f32]| {
-            let mut a = Analyzer::default();
-            let (mut total, mut last) = (0.0f32, 0.0f32);
-            for _ in 0..90 {
-                let c = a.step(samples, 44_100, 1.0 / 30.0, 0.5).flow;
-                total += (c - last).rem_euclid(1.0);
-                last = c;
-            }
-            total
-        };
-        let silent = laps(&vec![0.0; WINDOW]);
-        let loud = laps(&sine(60.0, 44_100, WINDOW, 0.9));
-        assert!(silent > 0.2, "it keeps moving: {silent}");
-        assert!(loud > silent * 1.8, "faster when loud: {loud} against {silent}");
+    fn the_colour_pulses_with_the_bass_and_rests_in_silence() {
+        let mut a = Analyzer::default();
+        settle(&mut a, &vec![0.0; WINDOW], 44_100, 30);
+        let quiet = a.frame().flow;
+        assert_eq!(quiet, 0.0, "no music, no pulse");
+        let loud = a.step(&sine(60.0, 44_100, WINDOW, 0.9), 44_100, 1.0 / 30.0, 0.5).flow;
+        assert!(loud > 0.5, "a bass hit lifts the colour: {loud}");
+        settle(&mut a, &vec![0.0; WINDOW], 44_100, 90);
+        let later = a.frame().flow;
+        assert!(later < 0.05, "and it settles again: {later}");
     }
 
     #[test]
@@ -526,7 +519,7 @@ mod tests {
         assert!(on_ring > 0, "a ring crosses the column 64 pixels from the button");
         assert_eq!(b.get(CENTRE.0 + 3, CENTRE.1 + 3), Some(ground()), "the button itself is clear");
         let (b, _) = painted(Look { flow: true, ..none() }, &loud());
-        assert_eq!(changed(&b, (0, 0), (400, 96)), 0, "the flowing colour is in the bar's own drawing, not here");
+        assert_eq!(changed(&b, (0, 0), (400, 96)), 0, "the pulsing colour is in the bar's own drawing, not here");
     }
 
     #[test]

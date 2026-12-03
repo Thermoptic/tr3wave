@@ -300,8 +300,8 @@ settings! {
     /// the tray's menu quits.
     close_to_tray: bool = false,
     /// The visualizer on the player bar: a glow along its top edge, one along its bottom edge, rings that
-    /// spread from the play button, and the colour of the heart, the play button and the time bar flowing
-    /// along them.
+    /// spread from the play button, and the colour of the heart, the play button and the time bar pulsing
+    /// to the music.
     vis_glow: bool = false,
     vis_bottom: bool = false,
     vis_rings: bool = false,

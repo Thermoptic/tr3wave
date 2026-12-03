@@ -152,28 +152,19 @@ pub fn gradient_for(color: u32) -> Option<(u32, u32)> {
 }
 
 thread_local! {
-    /// How far the accent's colour has flowed along what is being drawn (in laps), while the visualizer's
-    /// flowing colour is on and the heart, the play button and the time bar are drawn; `None` otherwise.
+    /// How far the accent is pulsing (0.0 to 1.0) in what is being drawn, while the visualizer's pulsing
+    /// colour is on and the heart, the play button and the time bar are drawn; `None` otherwise.
     static FLOW: std::cell::Cell<Option<f32>> = const { std::cell::Cell::new(None) };
 }
 
-/// Starts (`Some`, laps so far) or stops (`None`) the accent flowing along what is drawn from now on.
-pub fn set_flow(phase: Option<f32>) {
-    FLOW.set(phase);
+/// Starts (`Some`, how far) or stops (`None`) the accent pulsing in what is drawn from now on.
+pub fn set_flow(pulse: Option<f32>) {
+    FLOW.set(pulse);
 }
 
-/// How far the accent has flowed, while it flows.
+/// How far the accent is pulsing, while it pulses.
 pub fn flow_phase() -> Option<f32> {
     FLOW.get()
-}
-
-/// The two colours the accent flows between: its gradient, or in a theme of single colours a darker and a
-/// lighter shade of the accent. `None` for any other colour.
-pub fn flow_for(color: u32) -> Option<(u32, u32)> {
-    gradient_for(color).or_else(|| {
-        (color == current().accent)
-            .then(|| (tr3wave_draw::bitmap::mix(color, 0x000000, 0.2), tr3wave_draw::bitmap::mix(color, 0xffffff, 0.3)))
-    })
 }
 
 /// The theme in use.

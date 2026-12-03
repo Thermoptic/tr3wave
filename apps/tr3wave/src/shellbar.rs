@@ -215,7 +215,7 @@ pub fn draw(frame: &mut Bitmap, font: &mut Font, icons: &Icons, pct: i32, bar: R
     let l = BarLayout::new(bar);
     let playing = v.state == PlayState::Playing;
     let idle = v.state == PlayState::Stopped && v.title.is_empty();
-    // The accent flows (when the visualizer says so) in the heart, the play button and the time bar only.
+    // The accent pulses (when the visualizer says so) in the heart, the play button and the time bar only.
     let flow = crate::theme::flow_phase();
     crate::theme::set_flow(None);
 
