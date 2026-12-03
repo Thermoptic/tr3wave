@@ -72,6 +72,8 @@ cargo test -p tr3wave -p tr3wave-core -p tr3wave-draw
   `target\debug\incremental` (or all of `target\debug`), it is rebuilt on demand.
 - Golden images: when a drawing change is meant, re-bless with
   `TR3WAVE_BLESS=1 cargo test -p tr3wave`, then look at the changed PNGs.
+- The picture of the player in the README (`assets/screenshot/tr3wave.png`, tr3wave theme, made-up
+  music, no visualizer) comes from `cargo test -p tr3wave make_the_screenshot -- --ignored`.
 - Headless render: `target\release\tr3wave.exe --render=<dir>` (writes PNGs of the window).
 - While developing use a separate settings folder (`/INIDIR=<dir>`) so a real profile is
   not touched.

@@ -1387,4 +1387,109 @@ mod tests {
         }
         assert!(w[1] > w[0] && w[1] > w[2], "the longest words, the widest button");
     }
+
+    /// Draws the picture of the player for the README, in the tr3wave theme, with generic music:
+    /// `cargo test -p tr3wave make_the_screenshot -- --ignored`.
+    #[test]
+    #[ignore = "writes assets/screenshot/tr3wave.png"]
+    fn make_the_screenshot() {
+        use std::time::{Duration, SystemTime};
+        let base = std::env::temp_dir().join(format!("tr3wave-screenshot-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let date = |n: u64| SystemTime::UNIX_EPOCH + Duration::from_secs(1_514_764_800 + n * 86_400 * 83);
+        let make = |path: std::path::PathBuf, n: u64| {
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::File::create(&path).unwrap().set_modified(date(n)).unwrap();
+            path
+        };
+        let music = base.join("Music");
+        let albums: [(&str, &str, &[&str]); 6] = [
+            ("Aurora Lane - Night Drive", "Aurora Lane", &["Neon Highway", "Rear View", "Night Drive", "Glass City", "Afterglow"]),
+            ("Blue Harbor - Tidewater", "Blue Harbor", &["Low Tide", "Salt and Rope", "Harbor Lights", "Driftwood"]),
+            ("Golden Hour - Sunday Drive", "Golden Hour", &["Open Windows", "Sunday Drive", "Gravel Road", "Long Way Home"]),
+            ("Lo-Fi Study Beats", "Various Artists", &["Rainy Window", "Coffee Break", "Paper Planes", "Late Notes"]),
+            ("Neon Valley - Midnight Run", "Neon Valley", &["Midnight Run", "Pulse", "Signal", "Run Away", "Static Dreams"]),
+            ("The Paper Moons - Hello Again", "The Paper Moons", &["Hello Again", "Small Talk", "Paper Moon", "Last Train"]),
+        ];
+        let mut pl = Playlist::new();
+        let mut n = 1;
+        let mut files = Vec::new();
+        for (k, (dir, artist, songs)) in albums.iter().enumerate() {
+            for (i, song) in songs.iter().enumerate() {
+                let path = make(music.join(dir).join(format!("{:02} {song}.mp3", i + 1)), n);
+                n += 1;
+                files.push((path, format!("{artist} - {song}"), 150_000 + ((k * 7 + i * 13) % 11) as u64 * 21_000));
+            }
+        }
+        for (name, k) in [("Aurora Lane - Hello Stranger", 3), ("Blue Harbor - Anchor", 9), ("Neon Valley - Afterhours", 14)] {
+            make(music.join(format!("{name}.mp3")), k);
+        }
+        for dir in ["Podcasts/Weekly Mix", "Podcasts/Morning Show", "Audiobooks/Short Stories", "Workout/Cardio", "Downloads/New"] {
+            make(base.join(dir).join("track.mp3"), 5);
+        }
+        // The playlist: a mix of the songs, one playing.
+        for &i in &[0, 5, 9, 14, 18, 2, 12, 20, 7, 16, 3, 11, 19, 8] {
+            let (path, shown, len) = &files[i % files.len()];
+            let mut e = tr3wave_core::playlist::Entry::new(path.to_string_lossy().into_owned());
+            e.display = shown.clone();
+            e.length_ms = Some(*len);
+            pl.push(e);
+        }
+        // The playing track is the one the bar names.
+        let now = pl.entries().iter().position(|e| e.display == "Aurora Lane - Glass City").unwrap();
+        pl.set_current(Some(now));
+        pl.select_only(now);
+        let playing = pl.entry(now).unwrap().location.clone();
+        let lines: Vec<String> = ["Music", "Podcasts", "Audiobooks", "Workout", "Downloads"]
+            .iter()
+            .map(|d| format!("folder|0||{}", base.join(d).display()))
+            .collect();
+        // The folders were made just now: give them dates of their own.
+        let mut dirs = vec![music.clone()];
+        dirs.extend(albums.iter().map(|a| music.join(a.0)));
+        for d in ["Podcasts", "Audiobooks", "Workout", "Downloads"] {
+            dirs.push(base.join(d));
+        }
+        for (k, d) in dirs.iter().enumerate() {
+            let mut options = std::fs::OpenOptions::new();
+            options.write(true);
+            #[cfg(windows)]
+            std::os::windows::fs::OpenOptionsExt::custom_flags(&mut options, 0x0200_0000); // a folder can be opened
+            if let Ok(f) = options.open(d) {
+                let _ = f.set_modified(date(20 + k as u64 * 3));
+            }
+        }
+        let mut tree = FolderTree::from_lines(&lines);
+        click(&mut tree, false, 0, false);
+        tree.key(Layout::new(DEFAULT_SIZE.0, DEFAULT_SIZE.1).tree_place(), crate::widgets::Key::Right, false);
+        click(&mut tree, true, 6, false);
+        let bar = BarView {
+            title: "Glass City".into(),
+            detail: "Aurora Lane".into(),
+            state: tr3wave_audio::PlayState::Playing,
+            pos_ms: 112_000,
+            len_ms: Some(218_000),
+            volume: 200,
+            shuffle: false,
+            repeat: true,
+            bookmarked: true,
+        };
+        let view = PlView::default();
+        crate::theme::set("tr3wave");
+        let mut font = Font::load("JetBrains Mono");
+        let content = Content { playing: Some(&playing), is_playing: true, ..Content::new(&bar, &tree, &pl, &view) };
+        let frame = render(1280, 760, 100, &mut font, &Icons::new(), &content);
+        crate::theme::set("Ember");
+        let mut rgb = Vec::with_capacity((frame.w * frame.h * 3) as usize);
+        for y in 0..frame.h {
+            for x in 0..frame.w {
+                let p = frame.get(x, y).unwrap();
+                rgb.extend([(p >> 16) as u8, (p >> 8) as u8, p as u8]);
+            }
+        }
+        let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/screenshot");
+        std::fs::create_dir_all(&out).unwrap();
+        image::save_buffer(out.join("tr3wave.png"), &rgb, frame.w as u32, frame.h as u32, image::ColorType::Rgb8).unwrap();
+        let _ = std::fs::remove_dir_all(base);
+    }
 }

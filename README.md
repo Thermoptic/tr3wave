@@ -10,7 +10,7 @@ One window with your folders, the files in them and the playlist, and a player b
 </p>
 
 <p align="center">
-  <img src="apps/tr3wave/tests/golden-shell/shell-tree-picked.png" alt="The tr3wave window: folders on the left, the files of the picked folder in the middle, the playlist on the right, the player bar below" width="760">
+  <img src="assets/screenshot/tr3wave.png" alt="The tr3wave window in its own theme: the folders on the left, the albums and songs of the picked folder in the middle, the playlist on the right and the player bar below" width="860">
 </p>
 
 Free and open source, made in 2026 by Thermoptic Software. Home page: <https://thermoptic.github.io/tr3wave/>.
