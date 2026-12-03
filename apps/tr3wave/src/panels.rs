@@ -10,6 +10,7 @@ use crate::model::Model;
 use crate::widgets::{Event, Form, Rect, Widget, BUTTON, ROW_H};
 use tr3wave_audio::output::Device;
 use tr3wave_core::config::Settings;
+use tr3wave_core::quickname;
 use tr3wave_core::Command;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,6 +45,9 @@ pub enum Act {
     /// The Folder and Group Editor: the History folder is in the left list.
     ShowHistory,
     ShowPlaylists,
+    /// Preferences > Media Library: the parts of the quick playlist's name changed, and the separator picked.
+    QuickChips,
+    QuickSep,
     /// The Folder and Group Editor: the PortableMusic folder is in the left list.
     ShowPortable,
     /// Copy playlist to device: pick the folder, start, and the way of naming, picked in a row of two segments (the second: the playlist order in front).
@@ -95,7 +99,9 @@ impl Panel {
         let typefaces = [("Segoe UI", false), ("Arial", false), ("Verdana", false), ("Consolas", true), ("Courier New", true)]
             .map(|(n, t)| (n.to_string(), t))
             .to_vec();
-        Panel::Prefs(Preferences::new_with(model.settings(), devices, typefaces, FileTypes::from_env(), &model.keymap))
+        let mut prefs = Preferences::new_with(model.settings(), devices, typefaces, FileTypes::from_env(), &model.keymap);
+        prefs.show_quick_name(model);
+        Panel::Prefs(prefs)
     }
 
     pub fn open(kind: PanelKind, model: &Model) -> Panel {
@@ -634,6 +640,9 @@ pub struct Preferences {
     device_list: usize,
     /// The typefaces offered, and the list that shows them.
     font_list: usize,
+    /// The chips of the quick playlist's name, and the line that shows the name they make.
+    quick_chips: usize,
+    quick_preview: usize,
     /// The gallery of themes, the kinds shown in it (all, light, dark), the themes in it (places in
     /// `theme::THEMES`) and the one in use.
     theme_gallery: usize,
@@ -743,6 +752,7 @@ impl Preferences {
         let mut type_checks = [0; 3];
         let mut device_list = 0;
         let mut font_list = 0;
+        let (mut quick_chips, mut quick_preview) = (0, 0);
         let mut theme_gallery = 0;
         let theme_sel = crate::theme::index_of(&s.theme);
         let theme_shown: Vec<usize> = (0..crate::theme::THEMES.len()).collect();
@@ -795,6 +805,55 @@ impl Preferences {
                     let cursor = text.chars().count();
                     let input = Rect::new(x0 + 18 + BUTTON.0 + 8, top + (RH - 28) / 2, cw - 36 - BUTTON.0 - 8, 28);
                     fields.push((Field::PlaylistDir, form.add_on(page, input, Widget::Input { text, cursor })));
+                    // What Save Quick Playlist calls the file: the parts, dragged into the order they are written.
+                    form.add_on(page, Rect::new(x0, y, cw, 20), Widget::Label { text: "PLAYLIST FILENAME FORMAT".into(), dim: true });
+                    y += 26;
+                    let tints: [[u32; 2]; 6] = [
+                        [0xffe1e6, 0xa8183c],
+                        [0xefe9e3, 0x5a4a4f],
+                        [0xdfeafb, 0x1f4f9c],
+                        [0xd9f1ef, 0x17635f],
+                        [0xfde6cf, 0x8a4a10],
+                        [0xebe5fa, 0x4b3a9a],
+                    ];
+                    let parts: Vec<(String, [u32; 2])> =
+                        quickname::Part::ALL.iter().zip(tints).map(|(p, t)| (p.label().to_string(), t)).collect();
+                    let on = quickname::parse_format(&s.quick_name_format)
+                        .iter()
+                        .filter_map(|p| quickname::Part::ALL.iter().position(|q| q == p))
+                        .collect();
+                    quick_chips = form.add_on(
+                        page,
+                        Rect::new(x0, y, cw, crate::widgets::CHIPS_H),
+                        Widget::Chips { parts, on, action: Act::QuickChips },
+                    );
+                    y += crate::widgets::CHIPS_H + 10;
+                    let top = y;
+                    y = card(&mut form, page, x0, y, cw, 2);
+                    let rh = crate::widgets::ROW_CARD;
+                    form.add_on(
+                        page,
+                        Rect::new(x0, top, 240, rh),
+                        Widget::Caption { title: "Separator".into(), desc: "Between the parts".into() },
+                    );
+                    let tabs = Widget::Tabs {
+                        labels: vec!["_".into(), "-".into(), "space".into(), "none".into()],
+                        selected: s.quick_name_sep.clamp(0, 3) as usize,
+                        action: Act::QuickSep,
+                    };
+                    form.add_on(page, Rect::new(x0 + cw - 18 - 252, top + (rh - 34) / 2, 252, 34), tabs);
+                    form.add_on(
+                        page,
+                        Rect::new(x0, top + rh, 240, rh),
+                        Widget::Caption { title: "Preview of filename".into(), desc: "What the next one will be called".into() },
+                    );
+                    let facts = quickname::Facts::example(crate::model::now_parts());
+                    let name = quickname::build(&quickname::parse_format(&s.quick_name_format), s.quick_name_sep, &facts);
+                    quick_preview = form.add_on(
+                        page,
+                        Rect::new(x0 + 260, top + rh + (rh - 20) / 2, cw - 260 - 18, 20),
+                        Widget::Label { text: format!("{name}.m3u"), dim: false },
+                    );
                 }
                 Section::Hotkeys => {
                     let list = Widget::List { rows: vec![], selected: None, scroll: 0 };
@@ -931,6 +990,8 @@ impl Preferences {
             devices,
             device_list,
             font_list,
+            quick_chips,
+            quick_preview,
             theme_gallery,
             theme_shown,
             theme_sel,
@@ -946,6 +1007,12 @@ impl Preferences {
     /// What field control `i` holds, as text: a slider's value, or what is typed.
     fn field_text(&self, i: usize) -> String {
         self.form.slider(i).map_or_else(|| self.form.text(i).to_string(), |v| v.to_string())
+    }
+
+    /// Shows the name the next quick playlist will get, made from the playlist as it is (or an example).
+    fn show_quick_name(&mut self, model: &Model) {
+        let text = format!("{}.m3u", model.quick_name(false));
+        self.form.set_label(self.quick_preview, text);
     }
 
     /// Shows the themes of one kind in the gallery: 0 all, 1 light, 2 dark.
@@ -1031,6 +1098,18 @@ impl Preferences {
             }
             Event::Toggled(Act::Flag(f), on) => {
                 f.set(model, on);
+                true
+            }
+            Event::Changed(Act::QuickChips) => {
+                let parts: Vec<quickname::Part> =
+                    self.form.chips_on(self.quick_chips).into_iter().map(|i| quickname::Part::ALL[i]).collect();
+                model.settings_mut().quick_name_format = quickname::format_text(&parts);
+                self.show_quick_name(model);
+                true
+            }
+            Event::Picked(Act::QuickSep, n) => {
+                model.settings_mut().quick_name_sep = n as i32;
+                self.show_quick_name(model);
                 true
             }
             Event::Picked(Act::ThemeFilter, kind) => {
@@ -1753,5 +1832,59 @@ pub(crate) mod tests {
         retype(&mut p, &mut m, Field::FontSize, "999");
         press(&mut p, &mut m, Key::Enter);
         assert_eq!(m.settings().pe_fontsize, 40);
+    }
+
+    #[test]
+    fn the_filename_chips_are_added_dragged_and_taken_away_and_the_name_follows() {
+        use crate::widgets::chip_slot;
+        let mut m = songs(&["Air - One", "Air - Two", "Air - Three"]);
+        let mut p = Panel::open(PanelKind::Preferences, &m);
+        let page = Section::ALL.iter().position(|&s| s == Section::Library).unwrap();
+        p.form_mut().select_page(page);
+        let (preview, rect) = {
+            let Panel::Prefs(pr) = &p else { unreachable!() };
+            (pr.quick_preview, pr.form.rect(pr.quick_chips))
+        };
+        let shown = |p: &Panel| match p.form().widget(preview) {
+            Widget::Label { text, .. } => text.clone(),
+            _ => String::new(),
+        };
+        let centre = |below: bool, k: usize| {
+            let s = chip_slot(rect, below, k);
+            (s.x + s.w / 2, s.y + s.h / 2)
+        };
+        assert_eq!(m.settings().quick_name_format, "playlist,tracks,date", "the name it has always had");
+        assert!(shown(&p).starts_with("Playlist_11tracks_"), "{}", shown(&p));
+        // A click on a chip below adds it at the end: Generate name is the first one left.
+        let (x, y) = centre(true, 0);
+        let ev = p.form_mut().mouse_down(x, y, false);
+        assert_eq!(ev, Event::Changed(Act::QuickChips));
+        p.handle(ev, &mut m);
+        assert_eq!(m.settings().quick_name_format, "playlist,tracks,date,generatename");
+        // Dragging the last chip to the first place puts it first in the name.
+        let (x, y) = centre(false, 3);
+        p.form_mut().mouse_down(x, y, false);
+        let (tx, ty) = centre(false, 0);
+        assert!(p.form_mut().drag(tx, ty), "the chip follows the mouse");
+        let ev = p.form_mut().mouse_up(tx, ty);
+        assert_eq!(ev, Event::Changed(Act::QuickChips));
+        p.handle(ev, &mut m);
+        assert_eq!(m.settings().quick_name_format, "generatename,playlist,tracks,date");
+        assert!(m.quick_name(false).starts_with("Air Mix_Playlist_3tracks_"), "{}", m.quick_name(false));
+        assert!(shown(&p).starts_with("Air Mix_Playlist_3tracks_") && shown(&p).ends_with(".m3u"), "{}", shown(&p));
+        // A click on a chip in the row takes it away.
+        let (x, y) = centre(false, 1);
+        p.form_mut().mouse_down(x, y, false);
+        let ev = p.form_mut().mouse_up(x, y);
+        p.handle(ev, &mut m);
+        assert_eq!(m.settings().quick_name_format, "generatename,tracks,date");
+        // The separator.
+        let tabs = (0..).find(|&i| matches!(p.form().widget(i), Widget::Tabs { action: Act::QuickSep, .. })).unwrap();
+        let r = p.form().rect(tabs);
+        let ev = p.form_mut().mouse_down(r.x + r.w * 3 / 8, r.y + r.h / 2, false);
+        assert_eq!(ev, Event::Picked(Act::QuickSep, 1));
+        p.handle(ev, &mut m);
+        assert_eq!(m.settings().quick_name_sep, 1);
+        assert!(shown(&p).starts_with("Air Mix-3tracks-"), "{}", shown(&p));
     }
 }

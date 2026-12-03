@@ -65,7 +65,9 @@ The borders between the columns can be dragged, and a double click puts them bac
   shows its selected rows: the mark drains out of one column and fills the other in a split
   second, and Tab brings back the row marked last there (or the top one).
 - **Save** the playlist, or **Save Quick Playlist** in one click to your Default Playlist
-  Location as `Playlist_<tracks>tracks_<date>.m3u`. **Copy playlist to clipboard** puts
+  Location. The file is named as you like (Preferences > Media Library > Playlist filename format:
+  chips for a made-up name, the date, the time, the number of tracks and the length, dragged into
+  order); to begin with it is `Playlist_<tracks>tracks_<date>.m3u`. **Copy playlist to clipboard** puts
   every file on the clipboard to paste into a folder.
 
 ## Jump: search a column

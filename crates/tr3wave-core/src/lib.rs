@@ -12,6 +12,7 @@ pub mod meta;
 pub mod playlist;
 pub mod plformats;
 pub mod portable;
+pub mod quickname;
 pub mod replaygain;
 pub mod text;
 pub mod version;

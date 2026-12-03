@@ -143,6 +143,15 @@ pub enum Widget<A> {
         options: Vec<String>,
         selected: usize,
     },
+    /// The parts of a name as chips: the ones in use in a row, in the order they are written, which
+    /// a drag changes and a click takes away; the others under them, a click on one adds it.
+    Chips {
+        /// Every part: its words and its colours (background, ink).
+        parts: Vec<(String, [u32; 2])>,
+        /// The parts in use, by their place in `parts`, in the order they are written.
+        on: Vec<usize>,
+        action: A,
+    },
     /// A picture, or `note` in an empty frame until it arrives.
     Image {
         image: Option<Bitmap>,
@@ -161,6 +170,8 @@ pub enum Event<A> {
     Picked(A, usize),
     /// The text of a field changed.
     Edited,
+    /// The chips of a [`Widget::Chips`] were added to, taken away or moved.
+    Changed(A),
     /// The list selection moved.
     Selected,
     /// A list row was double-clicked, or Enter pressed without a default button.
@@ -214,6 +225,9 @@ pub struct Form<A> {
     thumb_grab: Option<i32>,
     /// The slider held by the mouse.
     slider_grab: Option<usize>,
+    /// The chip held by the mouse: its chips control, its place among the chips in use, where it
+    /// was pressed, and whether the mouse has moved far enough for it to be a drag and not a click.
+    chip_grab: Option<(usize, usize, (i32, i32), bool)>,
     /// The keyboard goes to a field only when the mouse (or Tab) puts it
     /// there: no caret shows until a field is clicked.
     quiet: bool,
@@ -238,6 +252,7 @@ impl<A: Copy + PartialEq> Form<A> {
             drop_top: None,
             thumb_grab: None,
             slider_grab: None,
+            chip_grab: None,
             quiet: false,
             numbers: Vec::new(),
         }
@@ -388,6 +403,14 @@ impl<A: Copy + PartialEq> Form<A> {
         if let Widget::Label { text: old, .. } | Widget::Heading { text: old } | Widget::Button { label: old, .. } = &mut self.controls[i].1
         {
             *old = new;
+        }
+    }
+
+    /// The parts in use of chips `i`, by place in its parts, in order.
+    pub fn chips_on(&self, i: usize) -> Vec<usize> {
+        match &self.controls[i].1 {
+            Widget::Chips { on, .. } => on.clone(),
+            _ => Vec::new(),
         }
     }
 
@@ -552,6 +575,24 @@ impl<A: Copy + PartialEq> Form<A> {
     /// The mouse moved to `(x, y)`: a held slider or scroll-bar thumb follows it.
     /// Whether the form needs drawing again.
     pub fn drag(&mut self, x: i32, y: i32) -> bool {
+        if let Some((i, k, (x0, y0), moved)) = self.chip_grab {
+            if !moved && (x - x0).abs() < 5 && (y - y0).abs() < 5 {
+                return false;
+            }
+            let rect = self.controls[i].0;
+            let mut now = k;
+            if let Widget::Chips { on, .. } = &mut self.controls[i].1 {
+                // The chip follows the mouse: it takes the place of the one under it.
+                let to = chip_nearest(rect, on.len(), x, y);
+                if to != k && k < on.len() {
+                    let id = on.remove(k);
+                    on.insert(to, id);
+                    now = to;
+                }
+            }
+            self.chip_grab = Some((i, now, (x0, y0), true));
+            return true;
+        }
         if let Some(i) = self.slider_grab {
             self.slide_to(i, x);
             return true;
@@ -703,6 +744,9 @@ impl<A: Copy + PartialEq> Form<A> {
             self.focus = None;
         }
         let rect = self.controls[i].0;
+        if matches!(self.controls[i].1, Widget::Chips { .. }) {
+            return self.press_chips(i, x, y);
+        }
         match &mut self.controls[i].1 {
             Widget::Input { text, cursor } => {
                 self.focus = Some(i);
@@ -768,8 +812,26 @@ impl<A: Copy + PartialEq> Form<A> {
             | Widget::Card { .. }
             | Widget::Caption { .. }
             | Widget::Group { .. }
+            | Widget::Chips { .. }
             | Widget::Image { .. } => Event::None,
         }
+    }
+
+    /// A press on chips `i`: a chip in use is held (a click takes it away, a drag moves it), one
+    /// below is added at the end.
+    fn press_chips(&mut self, i: usize, x: i32, y: i32) -> Event<A> {
+        let rect = self.controls[i].0;
+        let Widget::Chips { parts, on, action } = &mut self.controls[i].1 else { return Event::None };
+        if let Some(k) = (0..on.len()).find(|&k| chip_slot(rect, false, k).contains(x, y)) {
+            self.chip_grab = Some((i, k, (x, y), false));
+            return Event::None;
+        }
+        let off: Vec<usize> = (0..parts.len()).filter(|p| !on.contains(p)).collect();
+        if let Some(m) = (0..off.len()).find(|&m| chip_slot(rect, true, m).contains(x, y)) {
+            on.push(off[m]);
+            return Event::Changed(*action);
+        }
+        Event::None
     }
 
     /// A press at height `y` on pages `i` shows the page there.
@@ -795,6 +857,14 @@ impl<A: Copy + PartialEq> Form<A> {
     pub fn mouse_up(&mut self, x: i32, y: i32) -> Event<A> {
         self.thumb_grab = None;
         self.slider_grab = None;
+        if let Some((i, k, _, moved)) = self.chip_grab.take() {
+            if let Widget::Chips { on, action, .. } = &mut self.controls[i].1 {
+                if !moved && k < on.len() {
+                    on.remove(k);
+                }
+                return Event::Changed(*action);
+            }
+        }
         match self.pressed.take().map(|i| &self.controls[i]) {
             Some((r, Widget::Button { action, .. })) if r.contains(x, y) => Event::Clicked(*action),
             _ => Event::None,
@@ -923,6 +993,7 @@ impl<A: Copy + PartialEq> Form<A> {
                     pen.text(r.x + gap, y, &t, TEXT(), r.x + gap, r.w - gap);
                 }
                 Widget::Preview { lines } => draw_preview(pen, *r, lines),
+                Widget::Chips { parts, on, .. } => draw_chips(pen, *r, parts, on, self.chip_grab.filter(|g| g.0 == i).map(|g| g.1)),
                 Widget::Card { rows } => draw_card(pen, *r, *rows),
                 Widget::Caption { title, desc } => draw_caption(pen, *r, title, desc, 0, true),
                 Widget::Switch { label, desc, checked, indent, .. } => {
@@ -1178,6 +1249,67 @@ fn draw_tabs(pen: &mut Pen, r: Rect, labels: &[String], selected: usize) {
         let t = pen.fit(label, seg.w - 6);
         let tw = pen.width(&t);
         pen.text(seg.x + (seg.w - tw) / 2, text_y(seg), &t, if k == selected { TEXT() } else { DIM() }, seg.x + 2, seg.w - 4);
+    }
+}
+
+/// The space inside the frame of chips, round the chips.
+const CHIP_PAD: i32 = 16;
+/// The size of a chip and the space between chips; three to a row.
+const CHIP_H: i32 = 30;
+const CHIP_GAP: i32 = 8;
+/// The height of the little caption over each of the two groups of chips.
+const CHIP_HEAD: i32 = 20;
+/// The height a [`Widget::Chips`] needs: two captions and two rows of chips for each group.
+pub const CHIPS_H: i32 = CHIP_PAD + CHIP_HEAD + 2 * (CHIP_H + CHIP_GAP) + 6 + CHIP_HEAD + 2 * (CHIP_H + CHIP_GAP) + CHIP_PAD - CHIP_GAP;
+
+/// Where chip `k` of the chips in use (or, with `below`, of the others) is.
+pub(crate) fn chip_slot(r: Rect, below: bool, k: usize) -> Rect {
+    let w = (r.w - 2 * CHIP_PAD - 2 * CHIP_GAP) / 3;
+    let group = r.y + CHIP_PAD + CHIP_HEAD + if below { 2 * (CHIP_H + CHIP_GAP) + 6 + CHIP_HEAD } else { 0 };
+    Rect::new(r.x + CHIP_PAD + (k % 3) as i32 * (w + CHIP_GAP), group + (k / 3) as i32 * (CHIP_H + CHIP_GAP), w, CHIP_H)
+}
+
+/// The place among `n` chips in use nearest to `(x, y)`.
+fn chip_nearest(r: Rect, n: usize, x: i32, y: i32) -> usize {
+    (0..n)
+        .min_by_key(|&k| {
+            let s = chip_slot(r, false, k);
+            (x - (s.x + s.w / 2)).abs() + (y - (s.y + s.h / 2)).abs() * 2
+        })
+        .unwrap_or(0)
+}
+
+fn draw_chips(pen: &mut Pen, r: Rect, parts: &[(String, [u32; 2])], on: &[usize], held: Option<usize>) {
+    pen.panel(r.x, r.y, r.w, r.h, RADIUS_BUTTON + 3, FIELD_BG(), BORDER());
+    let head = |pen: &mut Pen, y: i32, text: &str| pen.text(r.x + CHIP_PAD, y, text, DIM(), r.x, r.w);
+    head(pen, r.y + CHIP_PAD + 1, "IN THE FILENAME, LEFT TO RIGHT");
+    for (k, &id) in on.iter().enumerate() {
+        let s = chip_slot(r, false, k);
+        let (label, [bg, ink]) = &parts[id];
+        if held == Some(k) {
+            pen.round(s.x - 2, s.y - 2, s.w + 4, s.h + 4, 12, ACCENT());
+        }
+        pen.round(s.x, s.y, s.w, s.h, 10, *bg);
+        let text = pen.fit(label, s.w - 38);
+        pen.text(s.x + 12, s.y + (s.h - FONT_PX as i32) / 2 - 1, &text, *ink, s.x, s.w - 28);
+        pen.text(s.x + s.w - 20, s.y + (s.h - FONT_PX as i32) / 2 - 1, "×", *ink, s.x, s.w);
+    }
+    if on.is_empty() {
+        let s = chip_slot(r, false, 0);
+        pen.text(s.x + 2, s.y + (s.h - FONT_PX as i32) / 2 - 1, "Nothing yet: pick a part below.", DIM(), r.x, r.w);
+    }
+    let below_y = r.y + CHIP_PAD + CHIP_HEAD + 2 * (CHIP_H + CHIP_GAP) + 6;
+    head(pen, below_y - CHIP_HEAD + 1, "CLICK TO ADD");
+    let off: Vec<usize> = (0..parts.len()).filter(|p| !on.contains(p)).collect();
+    for (m, &id) in off.iter().enumerate() {
+        let s = chip_slot(r, true, m);
+        pen.panel(s.x, s.y, s.w, s.h, 10, mix(FIELD_BG(), BG(), 0.5), BORDER());
+        let text = pen.fit(&format!("+ {}", parts[id].0), s.w - 20);
+        pen.text(s.x + 12, s.y + (s.h - FONT_PX as i32) / 2 - 1, &text, TEXT(), s.x, s.w - 8);
+    }
+    if off.is_empty() {
+        let s = chip_slot(r, true, 0);
+        pen.text(s.x + 2, s.y + (s.h - FONT_PX as i32) / 2 - 1, "All parts are in use.", DIM(), r.x, r.w);
     }
 }
 

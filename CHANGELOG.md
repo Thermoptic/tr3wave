@@ -6,6 +6,17 @@ All notable changes to tr3wave are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Playlist filename format** under Preferences > Media Library: Save Quick Playlist names its file from
+  the parts you pick, in the order you drag them. The parts are chips: *Generate name*, *The word
+  Playlist*, *Date*, *Time*, *Number of tracks* and *Total length*. Click a chip in the row to take it
+  away, click one below to add it, drag a chip to put it elsewhere. A separator (`_`, `-`, a space or
+  nothing) goes between them, and a preview shows the name the next file will get. *Generate name*
+  makes up a few words from the tracks: the artist that comes back most ("Air Mix"), two that share the
+  list ("Air and Justice"), three ("A, B and C"), or else the folder they are in. The default is what it
+  always was, `Playlist_<n>tracks_<dd-mm-yyyy>.m3u`.
+
 ### Changed
 
 - Toolbar: the back, forward and up buttons and the path sit the same distance (8 pixels) from Clear and from

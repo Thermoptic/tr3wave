@@ -243,6 +243,12 @@ impl Drop for Model {
     }
 }
 
+/// The date and time now, local: year, month, day, hour, minute.
+pub fn now_parts() -> (i32, u32, u32, u32, u32) {
+    let t = jiff::Zoned::now();
+    (i32::from(t.year()), t.month() as u32, t.day() as u32, t.hour() as u32, t.minute() as u32)
+}
+
 impl Model {
     fn with_engine(paths: Paths, config: Config, engine: Engine, sources: Arc<Sources>, events: Events) -> Model {
         let meta_tx = spawn_meta_workers(events.clone(), sources.clone());
@@ -473,8 +479,30 @@ impl Model {
         self.pl_dirty += 1;
     }
 
-    /// "Save Quick Playlist": writes the playlist as `Playlist_<n>tracks_<dd-mm-yyyy>.m3u`
-    /// in the Default Playlist Location. With none set, Preferences opens on the
+    /// The name "Save Quick Playlist" gives the file (without `.m3u`), by the parts and the separator
+    /// chosen under Preferences > Media Library. With `example`, or an empty playlist, it is made from
+    /// an example of a playlist, for the preview there.
+    pub fn quick_name(&self, example: bool) -> String {
+        use tr3wave_core::quickname as q;
+        let s = self.settings();
+        let when = now_parts();
+        let facts = if example || self.playlist.is_empty() {
+            q::Facts::example(when)
+        } else {
+            let entries = self.playlist.entries();
+            let tracks: Vec<(String, String)> = entries.iter().map(|e| (e.display.clone(), e.location.clone())).collect();
+            q::Facts {
+                tracks: entries.len(),
+                length_ms: entries.iter().filter_map(|e| e.length_ms).sum(),
+                when,
+                generated: q::generate(&tracks),
+            }
+        };
+        q::build(&q::parse_format(&s.quick_name_format), s.quick_name_sep, &facts)
+    }
+
+    /// "Save Quick Playlist": writes the playlist in the Default Playlist Location, named by
+    /// [`Model::quick_name`] (`Playlist_<n>tracks_<dd-mm-yyyy>.m3u` to begin with). With none set, Preferences opens on the
     /// page where it is set.
     pub fn save_quick_playlist(&mut self) {
         let Some(dir) = self.playlist_dir() else {
@@ -486,8 +514,7 @@ impl Model {
         if n == 0 {
             return self.flash("THE PLAYLIST IS EMPTY");
         }
-        let date = jiff::Zoned::now().strftime("%d-%m-%Y").to_string();
-        let base = format!("Playlist_{n}tracks_{date}");
+        let base = self.quick_name(false);
         // A list saved the same day with as many tracks is not overwritten.
         let mut path = dir.join(format!("{base}.m3u"));
         for k in 2.. {

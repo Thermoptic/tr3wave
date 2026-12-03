@@ -199,6 +199,10 @@ settings! {
     font_cleartype: bool = false,
     /// Text: thin strokes drawn darker, so that small letters stay distinct.
     font_stronger: bool = false,
+    /// Save Quick Playlist: the parts of the file name, in order (`playlist,tracks,date`).
+    quick_name_format: String = "playlist,tracks,date".to_string(),
+    /// What goes between the parts: 0 `_`, 1 `-`, 2 a space, 3 nothing.
+    quick_name_sep: i32 = 0,
     /// The PortableMusic folder was taken out of the left column by the user: it does not come back by itself.
     portable_music_hidden: bool = false,
     /// Look for new and changed files in the library's folders at start.
@@ -331,6 +335,7 @@ impl Settings {
         self.shell_tree_w = self.shell_tree_w.clamp(0, 4000);
         self.menu_font_px = self.menu_font_px.clamp(9, 22);
         self.window_font_px = self.window_font_px.clamp(9, 22);
+        self.quick_name_sep = self.quick_name_sep.clamp(0, 3);
         self.player_font_px = self.player_font_px.clamp(9, 22);
         self.shell_contents_w = self.shell_contents_w.clamp(0, 4000);
         self.pe_fontsize = self.pe_fontsize.clamp(6, 40);
