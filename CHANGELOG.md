@@ -12,8 +12,8 @@ All notable changes to tr3wave are documented here. The format follows
 
 ### Fixed
 
-- No white title bar appears at the top in full screen when another window is picked: Windows no longer
-  paints a frame on the player when it loses the focus.
+- No white title bar appears at the top in full screen, or after leaving it, when another window is picked:
+  the player always keeps the whole window as its own drawing and Windows paints no frame on it.
 
 ### Changed
 

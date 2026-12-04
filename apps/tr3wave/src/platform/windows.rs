@@ -210,15 +210,18 @@ fn appbar(hwnd: HWND) -> APPBARDATA {
 
 /// Keeps Windows from drawing a title bar on a window that has none: when another window is picked, the
 /// system repaints the frame of the one that lost the focus, and in full screen that showed a white bar at
-/// the top. The window's own drawing is all there is.
+/// the top, and after leaving full screen too. The window's own drawing is all there is.
 pub fn keep_frame_hidden(window: &Window) {
     use windows_sys::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
-    use windows_sys::Win32::UI::WindowsAndMessaging::{WM_NCACTIVATE, WM_NCPAINT};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{WM_NCACTIVATE, WM_NCCALCSIZE, WM_NCPAINT};
     unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wparam: usize, lparam: isize, _id: usize, _data: usize) -> isize {
         // SAFETY: the default handling of a message this window was sent; -1 as `lparam` of WM_NCACTIVATE
         // tells it to leave the frame unpainted.
         unsafe {
             match msg {
+                // The whole window is the client area, always: after a full screen winit's own answer to this
+                // let the frame back, and the title bar of the system showed up when the focus moved.
+                WM_NCCALCSIZE if wparam != 0 => 0,
                 WM_NCPAINT => 0,
                 WM_NCACTIVATE => DefSubclassProc(hwnd, msg, wparam, -1),
                 _ => DefSubclassProc(hwnd, msg, wparam, lparam),
