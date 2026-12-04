@@ -213,15 +213,26 @@ fn appbar(hwnd: HWND) -> APPBARDATA {
 /// the top, and after leaving full screen too. The window's own drawing is all there is.
 pub fn keep_frame_hidden(window: &Window) {
     use windows_sys::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
-    use windows_sys::Win32::UI::WindowsAndMessaging::{WM_NCACTIVATE, WM_NCCALCSIZE, WM_NCPAINT};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetWindowLongPtrW, IsZoomed, SetWindowLongPtrW, GWL_STYLE, STYLESTRUCT, WM_NCACTIVATE, WM_NCCALCSIZE, WM_NCPAINT, WM_STYLECHANGING,
+        WS_CAPTION,
+    };
     unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wparam: usize, lparam: isize, _id: usize, _data: usize) -> isize {
         // SAFETY: the default handling of a message this window was sent; -1 as `lparam` of WM_NCACTIVATE
-        // tells it to leave the frame unpainted.
+        // tells it to leave the frame unpainted; for WM_STYLECHANGING `lparam` is a STYLESTRUCT.
         unsafe {
             match msg {
-                // The whole window is the client area, always: after a full screen winit's own answer to this
-                // let the frame back, and the title bar of the system showed up when the focus moved.
-                WM_NCCALCSIZE if wparam != 0 => 0,
+                // Winit gives the window a caption style again whenever it changes its styles (a full
+                // screen does), and the system draws a title bar from it when the focus moves. It never
+                // gets one.
+                WM_STYLECHANGING if wparam as i32 == GWL_STYLE => {
+                    let styles = &mut *(lparam as *mut STYLESTRUCT);
+                    styles.styleNew &= !WS_CAPTION;
+                    DefSubclassProc(hwnd, msg, wparam, lparam)
+                }
+                // The whole window is the client area (a maximized one is left to winit, which keeps it on
+                // its screen).
+                WM_NCCALCSIZE if wparam != 0 && IsZoomed(hwnd) == 0 => 0,
                 WM_NCPAINT => 0,
                 WM_NCACTIVATE => DefSubclassProc(hwnd, msg, wparam, -1),
                 _ => DefSubclassProc(hwnd, msg, wparam, lparam),
@@ -229,8 +240,13 @@ pub fn keep_frame_hidden(window: &Window) {
         }
     }
     if let Some(hwnd) = hwnd(window) {
-        // SAFETY: a live window of this thread; the procedure lives as long as the program.
-        unsafe { SetWindowSubclass(hwnd, Some(proc), 1, 0) };
+        // SAFETY: a live window of this thread; the procedure lives as long as the program. Setting the
+        // style goes through the procedure, which takes the caption off.
+        unsafe {
+            SetWindowSubclass(hwnd, Some(proc), 1, 0);
+            let style = GetWindowLongPtrW(hwnd, GWL_STYLE);
+            SetWindowLongPtrW(hwnd, GWL_STYLE, style);
+        }
     }
 }
 
