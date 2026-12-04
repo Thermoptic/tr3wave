@@ -333,7 +333,7 @@ impl Flag {
             Flag::NotifyTracks => "Notify of each new track",
             Flag::GlobalHotkeys => "Global hotkeys (Ctrl+Alt)",
             Flag::KeepScanOpen => "Keep the ReplayGain scan window open",
-            Flag::EnqueueDefault => "Enter and double-click enqueue instead of playing",
+            Flag::EnqueueDefault => "Enqueue as default action",
             Flag::HideExt => "Hide file extension",
             Flag::EvenSpacing => "Even letter spacing",
             Flag::ClearType => "ClearType-style text",
@@ -348,7 +348,8 @@ impl Flag {
     /// What the preference does, in a few words under its name; empty when the name says it.
     fn hint(self) -> &'static str {
         match self {
-            Flag::DimInactive | Flag::SingleClickButtons | Flag::EnqueueDefault => "",
+            Flag::DimInactive | Flag::SingleClickButtons => "",
+            Flag::EnqueueDefault => "Enter and double-click add to the playlist without playing",
             Flag::ShowNumbers => "A number in front of every title",
             Flag::ZeroPad => "001 instead of 1",
             Flag::AutoAdvance => "Play the next track when one ends",
@@ -391,7 +392,7 @@ impl Flag {
             Flag::NotifyTracks => &mut s.notify_tracks,
             Flag::GlobalHotkeys => &mut s.global_hotkeys,
             Flag::KeepScanOpen => &mut s.rg_scan_keep_open,
-            Flag::EnqueueDefault => &mut s.enqueuedef,
+            Flag::EnqueueDefault => &mut s.enqueue_default,
             Flag::HideExt => &mut s.ml_hide_ext,
             Flag::EvenSpacing => &mut s.font_even_spacing,
             Flag::ClearType => &mut s.font_cleartype,
@@ -651,8 +652,8 @@ impl Section {
             Section::Font => &[],
             Section::Playlist => &[Flag::DimInactive, Flag::SingleClickButtons, Flag::ShowNumbers, Flag::ZeroPad],
             Section::Visualizer => &[Flag::VisGlow, Flag::VisBottom, Flag::VisRings, Flag::VisFlow],
-            Section::Playback => &[Flag::AutoAdvance, Flag::KeepScanOpen],
-            Section::Library => &[Flag::EnqueueDefault, Flag::HideExt],
+            Section::Playback => &[Flag::AutoAdvance, Flag::EnqueueDefault, Flag::KeepScanOpen],
+            Section::Library => &[Flag::HideExt],
             Section::Desktop => &[Flag::TrayIcon, Flag::MinimizeToTray, Flag::CloseToTray, Flag::NotifyTracks, Flag::GlobalHotkeys],
             Section::Internet => &[],
             Section::Hotkeys => &[],
@@ -1563,15 +1564,14 @@ pub(crate) mod tests {
     fn each_section_shows_only_its_own_controls() {
         let mut m = songs(&[]);
         let mut p = Panel::open(PanelKind::Preferences, &m);
-        let snap = check_box(&mut p, &mut m, Flag::DimInactive);
+        let _ = check_box(&mut p, &mut m, Flag::DimInactive);
         let enqueue = check_box(&mut p, &mut m, Flag::EnqueueDefault);
-        assert_eq!(snap, enqueue, "both are the first box of their section");
         let Panel::Prefs(pr) = &p else { unreachable!() };
-        assert_eq!(pr.form.shown_page(), Section::ALL.iter().position(|&s| s == Section::Library).unwrap());
+        assert_eq!(pr.form.shown_page(), Section::ALL.iter().position(|&s| s == Section::Playback).unwrap());
         let dim = m.settings().dim_inactive;
-        assert!(m.settings().enqueuedef);
+        assert!(!m.settings().enqueue_default);
         click(&mut p, &mut m, enqueue);
-        assert!(!m.settings().enqueuedef && m.settings().dim_inactive == dim, "the box shown is the one ticked");
+        assert!(m.settings().enqueue_default && m.settings().dim_inactive == dim, "the box shown is the one ticked");
         for section in Section::ALL {
             for &f in section.flags() {
                 let Panel::Prefs(pr) = &p else { unreachable!() };

@@ -1098,7 +1098,7 @@ impl Model {
     /// What Enter and a double click run (`other`: Shift+Enter): Play, or
     /// Enqueue when that is the default.
     pub fn library_open(&self, other: bool) -> Command {
-        if self.settings().enqueuedef != other {
+        if self.settings().enqueue_default != other {
             Command::LibraryEnqueue
         } else {
             Command::LibraryPlay

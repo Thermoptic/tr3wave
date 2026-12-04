@@ -228,9 +228,9 @@ settings! {
     fade_ms: u32 = 1000,
     /// How long one track fades into the next, 0 = gapless.
     crossfade_ms: u32 = 0,
-    /// Enter and a double click in the library add to the playlist
-    /// instead of replacing it.
-    enqueuedef: bool = true,
+    /// Enter and a double click in the library add to the playlist, without playing, instead of
+    /// replacing it and playing.
+    enqueue_default: bool = false,
     // Window behaviour.
     snap: bool = true,
     aot: bool = false,

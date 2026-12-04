@@ -8,6 +8,13 @@ All notable changes to tr3wave are documented here. The format follows
 
 ### Added
 
+- **Enqueue as default action** under Preferences > Playback. When it is on, Enter and a double click on a
+  track in the folder column add it to the end of the playlist without clearing it or starting to play, and
+  Shift+Enter plays instead. It is off to begin with. It replaces the old "enqueue" box under Media Library,
+  which the one-window player did not obey.
+
+### Added
+
 - **Pixelify Sans comes with the program** (SIL Open Font License, `apps/tr3wave/assets/fonts`) as a pixel typeface to try: it is in the Font list of Preferences, among the text typefaces, on any computer.
 
 ### Fixed

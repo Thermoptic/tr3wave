@@ -194,12 +194,13 @@ struct ShellWindow {
 /// Where the window has not been kept yet.
 const NO_POSITION: i32 = -32768;
 
-/// What Enter and a double click in the library run here: the one-window
-/// player plays what is opened, and Shift+Enter adds it to the playlist,
-/// whatever the old library window's "enqueue by default" says.
-fn open_command(c: Command) -> Command {
+/// What Enter and a double click in the library run here: they play what is opened, and Shift+Enter adds
+/// it to the playlist; with "Enqueue as default action" (`enqueue`) it is the other way round.
+fn open_command(c: Command, enqueue: bool) -> Command {
     match c {
+        Command::LibraryOpen if enqueue => Command::LibraryEnqueue,
         Command::LibraryOpen => Command::LibraryPlay,
+        Command::LibraryOpenOther if enqueue => Command::LibraryPlay,
         Command::LibraryOpenOther => Command::LibraryEnqueue,
         other => other,
     }
@@ -364,7 +365,7 @@ impl ShellWindow {
                 let before = self.model.library.tree.path_text();
                 let (_, run) = self.model.library.key(self.layout().tree_place(), FormKey::Enter, shift);
                 if let Some(c) = run {
-                    self.model.exec(open_command(c));
+                    self.model.exec(open_command(c, self.model.settings().enqueue_default));
                 }
                 // A folder was opened: the new list is not the one that was searched.
                 if col == Col::Contents && self.model.library.tree.path_text() != before {
@@ -401,7 +402,7 @@ impl ShellWindow {
                     // What Enter does on that row in the list.
                     let (_, run) = self.model.library.key(self.layout().tree_place(), FormKey::Enter, false);
                     if let Some(c) = run {
-                        self.model.exec(open_command(c));
+                        self.model.exec(open_command(c, self.model.settings().enqueue_default));
                     }
                 }
             }
@@ -966,7 +967,7 @@ impl ShellWindow {
         let reaction = self.model.library.press(layout.tree_place(), x, y, self.mods.shift_key(), self.mods.control_key(), double);
         self.lib_held = reaction.capture;
         if let Some(c) = reaction.run {
-            self.model.exec(open_command(c));
+            self.model.exec(open_command(c, self.model.settings().enqueue_default));
         }
     }
 
@@ -1432,7 +1433,7 @@ impl ApplicationHandler<AppEvent> for ShellWindow {
                 if let Some(key) = list_key {
                     let (handled, run) = self.model.library.key(self.layout().tree_place(), key, self.mods.shift_key());
                     if let Some(c) = run {
-                        self.model.exec(open_command(c));
+                        self.model.exec(open_command(c, self.model.settings().enqueue_default));
                     }
                     if handled {
                         return self.after_model(event_loop);
@@ -1471,8 +1472,10 @@ mod tests {
 
     #[test]
     fn opening_plays_and_the_other_way_adds() {
-        assert_eq!(open_command(Command::LibraryOpen), Command::LibraryPlay);
-        assert_eq!(open_command(Command::LibraryOpenOther), Command::LibraryEnqueue);
-        assert_eq!(open_command(Command::Stop), Command::Stop, "everything else is left as it is");
+        assert_eq!(open_command(Command::LibraryOpen, false), Command::LibraryPlay);
+        assert_eq!(open_command(Command::LibraryOpenOther, false), Command::LibraryEnqueue);
+        assert_eq!(open_command(Command::LibraryOpen, true), Command::LibraryEnqueue, "enqueueing by default");
+        assert_eq!(open_command(Command::LibraryOpenOther, true), Command::LibraryPlay);
+        assert_eq!(open_command(Command::Stop, true), Command::Stop, "everything else is left as it is");
     }
 }

@@ -2,7 +2,7 @@
 //! so `/COMMAND=<id>` scripts keep working.
 //!
 //! `LibraryOpen` is Enter or a double click in the library: Play, or
-//! Enqueue when `enqueuedef` is on; `LibraryOpenOther` (Shift+Enter) is the
+//! Enqueue when `enqueue_default` is on; `LibraryOpenOther` (Shift+Enter) is the
 //! other of the two.
 
 macro_rules! commands {
