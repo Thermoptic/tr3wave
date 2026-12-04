@@ -248,6 +248,10 @@ impl Drop for Model {
 
 /// The date and time now, local: year, month, day, hour, minute.
 pub fn now_parts() -> (i32, u32, u32, u32, u32) {
+    // The tests' pictures and names must not change with the day.
+    if cfg!(test) {
+        return (2026, 12, 3, 18, 0);
+    }
     let t = jiff::Zoned::now();
     (i32::from(t.year()), t.month() as u32, t.day() as u32, t.hour() as u32, t.minute() as u32)
 }
