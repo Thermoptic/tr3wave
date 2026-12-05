@@ -6,6 +6,8 @@ All notable changes to tr3wave are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-05
+
 ### Added
 
 - **Antialiasing** under Preferences > Font > Text rendering. It is on, as before; off, every pixel of a
@@ -19,9 +21,6 @@ All notable changes to tr3wave are documented here. The format follows
   track in the folder column add it to the end of the playlist without clearing it or starting to play, and
   Shift+Enter plays instead. It is off to begin with. It replaces the old "enqueue" box under Media Library,
   which the one-window player did not obey.
-
-### Added
-
 - **Pixelify Sans comes with the program** (SIL Open Font License, `apps/tr3wave/assets/fonts`) as a pixel typeface to try: it is in the Font list of Preferences, among the text typefaces, on any computer.
 
 ### Fixed
