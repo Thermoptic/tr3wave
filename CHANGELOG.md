@@ -8,6 +8,10 @@ All notable changes to tr3wave are documented here. The format follows
 
 ### Added
 
+- **Notices**: what you do in the player is said in the toolbar, where the folder's path is. The path gives
+  way and the text is typed out letter by letter, very fast, in the accent colour, stays for three seconds and
+  then the path comes back. Examples: *Shuffle enabled*, *Track added to bookmarks*, *Playlist copied to
+  clipboard*, *Equalizer disabled*, *Playlist cleared*, *Volume 40%*.
 - A track that is a bookmark has a full heart in the folder column instead of the note.
 - **Enqueue as default action** under Preferences > Playback. When it is on, Enter and a double click on a
   track in the folder column add it to the end of the playlist without clearing it or starting to play, and

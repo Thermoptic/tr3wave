@@ -734,7 +734,9 @@ impl ShellWindow {
         }
         let view = BarView::of(&self.model);
         let playing = self.model.playlist.current_entry().map(|e| e.location.clone());
-        let path = self.model.library.tree.path_text();
+        // A notice (what was just done) is typed out where the path is, for a few seconds.
+        let notice = self.model.notice_text();
+        let path = notice.clone().unwrap_or_else(|| self.model.library.tree.path_text());
         let eq_name = self.model.eq_label();
         self.pl.clamp(self.model.playlist.len(), page);
         let content = Content {
@@ -758,6 +760,7 @@ impl ShellWindow {
                 [t.can_back(), t.can_forward(), t.can_up()]
             },
             path: &path,
+            notice: notice.is_some(),
             fullscreen: self.model.fullscreen,
             eq: (self.model.settings().use_eq, self.model.settings().autoload_eq, &eq_name),
             maximized: self.maximized || self.model.fullscreen,
@@ -1142,6 +1145,9 @@ impl ApplicationHandler<AppEvent> for ShellWindow {
         let playing = self.model.state() == PlayState::Playing;
         // The visualizer moves with the music: about thirty times a second while it is on and has something to show.
         let moving = crate::visualizer::Look::of(self.model.settings()).any() && (playing || !self.analyzer.frame().is_silent());
+        // A notice is typed out quickly, and the path comes back when it is gone.
+        let typing = self.model.notice_live();
+        let moving = moving || typing;
         if matches!(cause, StartCause::ResumeTimeReached { .. } | StartCause::Poll) && (playing || moving) {
             self.redraw();
         }

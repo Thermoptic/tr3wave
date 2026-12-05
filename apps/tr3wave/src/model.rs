@@ -119,6 +119,8 @@ pub struct Model {
     pub stop_after_current: bool,
     /// Temporary marquee text (volume, seek, errors) and when it expires.
     pub transient: Option<(String, Instant)>,
+    /// The notice the toolbar types out in the place of the folder's path, and when it began.
+    pub notice: Option<(String, Instant)>,
     pub eq_presets: Vec<Preset>,
     pub eq_auto: Vec<Preset>,
     /// Favourite files and streams, kept in `bookmarks.m3u8`.
@@ -256,6 +258,10 @@ pub fn now_parts() -> (i32, u32, u32, u32, u32) {
     (i32::from(t.year()), t.month() as u32, t.day() as u32, t.hour() as u32, t.minute() as u32)
 }
 
+/// How long each letter of a notice takes to be typed, and how long it stays when it is all there.
+const NOTICE_TYPE: Duration = Duration::from_millis(16);
+const NOTICE_HOLD: Duration = Duration::from_millis(3000);
+
 impl Model {
     fn with_engine(paths: Paths, config: Config, engine: Engine, sources: Arc<Sources>, events: Events) -> Model {
         let meta_tx = spawn_meta_workers(events.clone(), sources.clone());
@@ -298,6 +304,7 @@ impl Model {
             status: Status::default(),
             stop_after_current: false,
             transient: None,
+            notice: None,
             eq_presets,
             eq_auto,
             bookmarks,
@@ -386,7 +393,46 @@ impl Model {
     }
 
     pub fn flash(&mut self, text: impl Into<String>) {
-        self.transient = Some((text.into(), Instant::now() + Duration::from_millis(1500)));
+        let text = text.into();
+        self.transient = Some((text.clone(), Instant::now() + Duration::from_millis(1500)));
+        // A notice that follows one still on show (the volume, going up) goes on typing from where they differ.
+        let kept = self
+            .notice
+            .as_ref()
+            .filter(|_| self.notice_text().is_some())
+            .map_or(0, |(old, _)| old.chars().zip(text.chars()).take_while(|(a, b)| a == b).count());
+        let begin = Instant::now().checked_sub(NOTICE_TYPE * kept as u32).unwrap_or_else(Instant::now);
+        self.notice = Some((text, begin));
+    }
+
+    /// What the toolbar says in the place of the path: the notice as far as it has been typed (with a
+    /// cursor while it is being typed), until it has been there for [`NOTICE_HOLD`]. `None` when there is
+    /// none, and the path is shown.
+    pub fn notice_text(&self) -> Option<String> {
+        let (text, at) = self.notice.as_ref()?;
+        Self::typed(text, at.elapsed())
+    }
+
+    /// Whether a notice is on its way in or out, so that the window has to be redrawn often.
+    pub fn notice_live(&self) -> bool {
+        self.notice.as_ref().is_some_and(|(text, at)| at.elapsed() < Self::notice_span(text) + Duration::from_millis(100))
+    }
+
+    fn notice_span(text: &str) -> Duration {
+        NOTICE_TYPE * text.chars().count() as u32 + NOTICE_HOLD
+    }
+
+    /// `text` after `elapsed` of being typed and held.
+    fn typed(text: &str, elapsed: Duration) -> Option<String> {
+        let typing = NOTICE_TYPE * text.chars().count() as u32;
+        if elapsed >= typing + NOTICE_HOLD {
+            None
+        } else if elapsed >= typing {
+            Some(text.to_string())
+        } else {
+            let n = (elapsed.as_millis() / NOTICE_TYPE.as_millis()) as usize;
+            Some(format!("{}|", text.chars().take(n).collect::<String>()))
+        }
     }
 
     // --- playlist ------------------------------------------------------------
@@ -428,7 +474,7 @@ impl Model {
     pub fn on_expanded(&mut self, items: Vec<Item>, mode: AddMode) {
         let entries: Vec<Entry> = items.into_iter().map(Item::into_entry).collect();
         if entries.is_empty() {
-            self.flash("NOTHING TO ADD");
+            self.flash("Nothing to add");
             return;
         }
         for e in &entries {
@@ -533,7 +579,7 @@ impl Model {
         };
         let n = self.playlist.len();
         if n == 0 {
-            return self.flash("THE PLAYLIST IS EMPTY");
+            return self.flash("The playlist is empty");
         }
         let base = self.quick_name(false);
         // A list saved the same day with as many tracks is not overwritten.
@@ -545,8 +591,8 @@ impl Model {
             path = dir.join(format!("{base}_{k}.m3u"));
         }
         match self.save_playlist_file(&path) {
-            Ok(()) => self.flash(format!("SAVED {}", path.file_name().unwrap_or_default().to_string_lossy().to_uppercase())),
-            Err(e) => self.flash(format!("SAVE FAILED: {e}")),
+            Ok(()) => self.flash(format!("Playlist saved as {}", path.file_name().unwrap_or_default().to_string_lossy())),
+            Err(e) => self.flash(format!("Save failed: {e}")),
         }
     }
 
@@ -674,7 +720,7 @@ impl Model {
         self.status.stream_title = None;
         self.status.stream_name = None;
         if self.sources.of_now(&loc).slow() {
-            self.flash("CONNECTING");
+            self.flash("Connecting");
         }
         self.engine.send(EngineCmd::Open { id, location: loc, start_ms });
         self.pl_dirty += 1;
@@ -770,7 +816,7 @@ impl Model {
         let v = v.clamp(0, 255);
         self.settings_mut().volume = v;
         self.engine.send(EngineCmd::Volume(v as u8));
-        self.flash(format!("VOLUME: {}%", (v * 100 + 127) / 255));
+        self.flash(format!("Volume {}%", (v * 100 + 127) / 255));
     }
 
     pub fn set_balance(&mut self, b: i32) {
@@ -779,9 +825,9 @@ impl Model {
         self.engine.send(EngineCmd::Balance(b as i8));
         let pct = (b.abs() * 100 + 63) / 127;
         self.flash(match b {
-            0 => "BALANCE: CENTER".to_string(),
-            b if b < 0 => format!("BALANCE: {pct}% LEFT"),
-            _ => format!("BALANCE: {pct}% RIGHT"),
+            0 => "Balance centred".to_string(),
+            b if b < 0 => format!("Balance {pct}% left"),
+            _ => format!("Balance {pct}% right"),
         });
     }
 
@@ -811,7 +857,7 @@ impl Model {
                 self.status.playing_id = None;
             }
             EngineEvent::Error { id, message } => {
-                self.flash(format!("ERROR: {message}"));
+                self.flash(format!("Error: {message}"));
                 self.status.playing_id = None;
                 let len = self.playlist.len();
                 if self.settings().pladv && self.error_skips < len && len > 1 {
@@ -872,7 +918,7 @@ impl Model {
         bands[band] = value.clamp(0, 63) as u8;
         self.settings_mut().set_eq_bands(&bands);
         self.push_eq();
-        self.flash(format!("EQ: {:+.1} DB", eqf::value_to_db(bands[band])));
+        self.flash(format!("Equalizer {:+.1} dB", eqf::value_to_db(bands[band])));
     }
     pub fn apply_preset(&mut self, p: &Preset) {
         self.settings_mut().eq_preset = p.name.clone();
@@ -906,7 +952,11 @@ impl Model {
         self.bookmarks.extend(plformats::items_from_entries(entries));
         self.save_bookmarks();
         self.show_bookmarks_in_library();
-        self.flash(if entries.len() == 1 { "BOOKMARK ADDED".to_string() } else { format!("{} BOOKMARKS ADDED", entries.len()) });
+        self.flash(if entries.len() == 1 {
+            "Track added to bookmarks".to_string()
+        } else {
+            format!("{} tracks added to bookmarks", entries.len())
+        });
     }
 
     /// Orders the playlist by what a column heading says: `reverse` is the way down (Z to A, longest
@@ -968,7 +1018,7 @@ impl Model {
         match self.bookmarks.iter().position(|b| b.location == location) {
             Some(i) => {
                 self.remove_bookmark(i);
-                self.flash("BOOKMARK REMOVED");
+                self.flash("Track removed from bookmarks");
             }
             None => self.exec(Command::AddBookmark),
         }
@@ -1186,7 +1236,7 @@ impl Model {
                         p.set_extension("m3u8");
                     }
                     if let Err(e) = self.save_playlist_file(&p) {
-                        self.flash(format!("SAVE FAILED: {e}"));
+                        self.flash(format!("Save failed: {e}"));
                     }
                 }
             }
@@ -1198,7 +1248,7 @@ impl Model {
                     }
                     let html = plformats::html(&plformats::items_from_entries(self.playlist.entries()));
                     if let Err(e) = std::fs::write(&p, html) {
-                        self.flash(format!("SAVE FAILED: {e}"));
+                        self.flash(format!("Save failed: {e}"));
                     }
                 }
             }
@@ -1257,8 +1307,8 @@ impl Model {
                 if let Some(f) = first {
                     match eqf::read_file(Path::new(&f)) {
                         Ok(presets) if !presets.is_empty() => self.apply_preset(&presets[0]),
-                        Ok(_) => self.flash("EMPTY EQ FILE"),
-                        Err(e) => self.flash(format!("EQ FILE ERROR: {e}")),
+                        Ok(_) => self.flash("The equalizer file is empty"),
+                        Err(e) => self.flash(format!("Equalizer file error: {e}")),
                     }
                 }
             }
@@ -1270,7 +1320,7 @@ impl Model {
                     }
                     let name = p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
                     if let Err(e) = eqf::write_file(&p, &[self.current_preset(&name)]) {
-                        self.flash(format!("SAVE FAILED: {e}"));
+                        self.flash(format!("Save failed: {e}"));
                     }
                 }
             }
@@ -1335,7 +1385,7 @@ impl Model {
             C::StopFadeout => self.engine.send(EngineCmd::StopFade),
             C::StopAfterCurrent => {
                 self.stop_after_current = !self.stop_after_current;
-                self.flash(if self.stop_after_current { "STOP AFTER CURRENT: ON" } else { "STOP AFTER CURRENT: OFF" });
+                self.flash(if self.stop_after_current { "Stop after current track enabled" } else { "Stop after current track disabled" });
                 self.update_next();
             }
             C::Next => self.next(),
@@ -1366,17 +1416,19 @@ impl Model {
             C::ToggleRepeat => {
                 let v = !self.settings().repeat;
                 self.settings_mut().repeat = v;
+                self.flash(if v { "Repeat enabled" } else { "Repeat disabled" });
                 self.update_next();
             }
             C::ToggleShuffle => {
                 let v = !self.settings().shuffle;
                 self.settings_mut().shuffle = v;
+                self.flash(if v { "Shuffle enabled" } else { "Shuffle disabled" });
                 self.update_next();
             }
             C::ToggleManualAdvance => {
                 let v = !self.settings().pladv;
                 self.settings_mut().pladv = v;
-                self.flash(if v { "MANUAL ADVANCE: OFF" } else { "MANUAL ADVANCE: ON" });
+                self.flash(if v { "Advance to next track enabled" } else { "Advance to next track disabled" });
                 self.update_next();
             }
             C::OpenFile => self.request_dialog(DialogKind::OpenFiles { play: true }),
@@ -1396,21 +1448,21 @@ impl Model {
                 if let Some(path) = self.library.picked().first() {
                     if let Err(e) = reveal(path) {
                         log::warn!("cannot show {path}: {e}");
-                        self.flash("CANNOT OPEN THE FILE MANAGER");
+                        self.flash("Cannot open the file manager");
                     }
                 }
             }
             C::LibraryCopyFiles => {
                 let files: Vec<PathBuf> = self.library.picked().iter().map(PathBuf::from).filter(|p| p.exists()).collect();
                 if files.is_empty() {
-                    return self.flash("NOTHING TO COPY");
+                    return self.flash("Nothing to copy");
                 }
                 match crate::clipboard::copy_files(&files) {
                     Ok(()) => self.flash(format!(
-                        "COPIED {} TO THE CLIPBOARD",
-                        if files.len() == 1 { "1 ITEM".to_string() } else { format!("{} ITEMS", files.len()) }
+                        "Copied {} to clipboard",
+                        if files.len() == 1 { "1 item".to_string() } else { format!("{} items", files.len()) }
                     )),
-                    Err(e) => self.flash(format!("CLIPBOARD: {}", e.to_uppercase())),
+                    Err(e) => self.flash(format!("Clipboard: {e}")),
                 }
             }
             C::LibraryEditFolders => self.ui.push(UiReq::Panel(PanelKind::FolderEditor)),
@@ -1468,14 +1520,17 @@ impl Model {
             C::ToggleEq => {
                 let v = !self.settings().use_eq;
                 self.settings_mut().use_eq = v;
+                self.flash(if v { "Equalizer enabled" } else { "Equalizer disabled" });
                 self.push_eq();
             }
             C::ToggleEqAutoload => {
                 let v = !self.settings().autoload_eq;
                 self.settings_mut().autoload_eq = v;
+                self.flash(if v { "Automatic equalizer presets enabled" } else { "Automatic equalizer presets disabled" });
             }
             C::ClearPlaylist => {
                 self.emptying(|m| m.playlist.clear());
+                self.flash("Playlist cleared");
                 self.pl_dirty += 1;
                 self.update_next();
             }
@@ -1570,10 +1625,12 @@ impl Model {
             C::ToggleDarkMode => {
                 // The moon of a light theme picks a dark one at random, the sun of a dark one a light one.
                 let next = crate::theme::opposite(&self.settings().theme, fastrand::usize(..));
+                self.flash(format!("Theme: {next}"));
                 self.settings_mut().theme = next.to_string();
             }
             C::ToggleFullscreen => {
                 self.fullscreen = !self.fullscreen;
+                self.flash(if self.fullscreen { "Full screen" } else { "Full screen off" });
                 self.ui.push(UiReq::Fullscreen);
             }
             C::ToggleMainWindow => self.raise(),
@@ -1755,17 +1812,17 @@ impl Model {
             .filter(|p| p.is_file())
             .collect();
         if files.is_empty() {
-            return self.flash("NO FILES IN THE PLAYLIST TO COPY");
+            return self.flash("No files in the playlist to copy");
         }
         match crate::clipboard::copy_files(&files) {
             Ok(()) => self.flash(if files.len() == 1 {
-                "COPIED 1 FILE TO THE CLIPBOARD".to_string()
+                "Playlist copied to clipboard".to_string()
             } else {
-                format!("COPIED {} FILES TO THE CLIPBOARD", files.len())
+                format!("Playlist copied to clipboard ({} files)", files.len())
             }),
             Err(e) => {
                 log::warn!("cannot copy to the clipboard: {e}");
-                self.flash(format!("CLIPBOARD: {}", e.to_uppercase()));
+                self.flash(format!("Clipboard: {e}"));
             }
         }
     }
@@ -1952,6 +2009,37 @@ pub fn meta_rows(m: &TrackMeta) -> Vec<(String, String)> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_notice_is_typed_out_held_for_three_seconds_and_then_gone() {
+        let ms = Duration::from_millis;
+        let text = "Shuffle enabled";
+        let typed = text.chars().count() as u64 * 16;
+        assert_eq!(Model::typed(text, ms(0)).as_deref(), Some("|"), "begins with a cursor");
+        assert_eq!(Model::typed(text, ms(48)).as_deref(), Some("Shu|"), "three letters in 48 ms");
+        assert_eq!(Model::typed(text, ms(typed)).as_deref(), Some(text), "all of it, no cursor");
+        assert_eq!(Model::typed(text, ms(typed + 2900)).as_deref(), Some(text), "held");
+        assert_eq!(Model::typed(text, ms(typed + 3000)), None, "then the path is back");
+    }
+
+    #[test]
+    fn a_notice_that_follows_another_does_not_start_over() {
+        let mut m = with_songs(1);
+        m.flash("Volume 45%");
+        m.flash("Volume 46%");
+        let shown = m.notice_text().unwrap();
+        assert!(shown.starts_with("Volume 4"), "the common part is there at once: {shown}");
+    }
+
+    #[test]
+    fn what_is_done_in_the_player_makes_a_notice() {
+        let mut m = with_songs(2);
+        assert_eq!(m.notice_text(), None);
+        m.exec(Command::ToggleShuffle);
+        assert!(m.notice.as_ref().is_some_and(|n| n.0 == "Shuffle enabled") && m.notice_live());
+        m.exec(Command::ToggleShuffle);
+        assert_eq!(m.notice.as_ref().map(|n| n.0.as_str()), Some("Shuffle disabled"));
+    }
+
     use super::*;
 
     /// A model whose playlist holds `n` local entries titled "Song 1"...

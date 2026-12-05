@@ -422,6 +422,8 @@ pub struct Content<'a> {
     pub nav: [bool; 3],
     /// The path of the folder on screen.
     pub path: &'a str,
+    /// What `path` says is a notice (typed out in the accent colour), not the path.
+    pub notice: bool,
     /// The window fills the screen: the button shows the way back.
     pub fullscreen: bool,
     /// The equalizer is on, loads presets by itself, and the name of the preset in use.
@@ -455,6 +457,7 @@ impl<'a> Content<'a> {
             sizes: (12, 12, 12),
             nav: [false; 3],
             path: "",
+            notice: false,
             fullscreen: false,
             eq: (false, false, "Presets"),
             maximized: false,
@@ -583,7 +586,7 @@ pub fn render(w: i32, h: i32, pct: i32, font: &mut Font, icons: &Icons, c: &Cont
         let r = l.path_rect();
         let mut pen = Pen::new(&mut frame, font, pct);
         let text = pen.fit(c.path, r.w);
-        pen.text(r.x, r.y + (r.h - crate::pen::size()) / 2 - 1, &text, DIM(), r.x, r.w);
+        pen.text(r.x, r.y + (r.h - crate::pen::size()) / 2 - 1, &text, if c.notice { ACCENT() } else { DIM() }, r.x, r.w);
         // The name of the preset in use, on its button.
         let (_, b) = l.corner_buttons()[2];
         let name = pen.fit(c.eq.2, b.w - 32);
@@ -1015,6 +1018,25 @@ mod tests {
         };
         assert_eq!(tint(Focus::Playlist), Some(ACCENT_SOFT()), "shown when the playlist has the keys");
         assert_ne!(tint(Focus::Library), Some(ACCENT_SOFT()), "kept but not shown when the other column has them");
+    }
+
+    #[test]
+    fn a_notice_is_drawn_in_the_accent_colour_where_the_path_is() {
+        let (tree, pl, view, bar) = (FolderTree::default(), Playlist::new(), PlView::default(), BarView::sample());
+        let mut font = Font::load("Segoe UI");
+        let l = Layout::new(1000, 600);
+        let mut draw = |notice| {
+            let content = Content { path: "Shuffle enabled", notice, ..Content::new(&bar, &tree, &pl, &view) };
+            render(1000, 600, 100, &mut font, &Icons::new(), &content)
+        };
+        let (path, notice) = (draw(false), draw(true));
+        // Where the path is (the toolbar between the arrows and the equalizer buttons).
+        let r = l.toolbar;
+        let differs = (r.x + 300..r.x + 700)
+            .flat_map(|x| (r.y..r.y + r.h).map(move |y| (x, y)))
+            .filter(|&(x, y)| path.get(x, y) != notice.get(x, y))
+            .count();
+        assert!(differs > 20, "the notice has its own colour where the path is: {differs}");
     }
 
     #[test]
