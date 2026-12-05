@@ -103,11 +103,13 @@ pub struct TextStyle {
     pub cleartype: bool,
     /// Thin strokes drawn darker.
     pub stronger: bool,
+    /// No antialiasing: every pixel of a letter is all ink or none, which suits pixel fonts.
+    pub aliased: bool,
 }
 
 thread_local! {
     /// The way text is drawn now. The window and its dialogs are drawn on one thread.
-    static STYLE: std::cell::Cell<TextStyle> = const { std::cell::Cell::new(TextStyle { even_spacing: false, cleartype: false, stronger: false }) };
+    static STYLE: std::cell::Cell<TextStyle> = const { std::cell::Cell::new(TextStyle { even_spacing: false, cleartype: false, stronger: false, aliased: false }) };
 }
 
 /// Draws text in `style` from now on.
@@ -117,7 +119,7 @@ pub fn set_style(style: TextStyle) {
 
 /// The way the settings ask text to be drawn.
 pub fn style_of(s: &tr3wave_core::config::Settings) -> TextStyle {
-    TextStyle { even_spacing: s.font_even_spacing, cleartype: s.font_cleartype, stronger: s.font_stronger }
+    TextStyle { even_spacing: s.font_even_spacing, cleartype: s.font_cleartype, stronger: s.font_stronger, aliased: !s.font_antialias }
 }
 
 pub struct Font {
@@ -262,7 +264,7 @@ impl Font {
     #[allow(clippy::too_many_arguments)]
     pub fn draw_at(&mut self, b: &mut Bitmap, x: i32, baseline: i32, text: &str, size: f32, color: u32, clip_x: i32, clip_w: i32) -> i32 {
         let style = STYLE.get();
-        if style != TextStyle::default() {
+        if style.even_spacing || style.cleartype || style.stronger {
             return self.draw_refined(b, x, baseline, text, size, color, (clip_x, clip_w), style);
         }
         let (px, step) = raster(size);
@@ -279,7 +281,17 @@ impl Font {
                         continue;
                     }
                     if let Some(bg) = b.get(px_x, px_y) {
-                        b.set(px_x, px_y, mix(bg, color, a as f32 / 255.0));
+                        // Without antialiasing a pixel is ink when it is half covered or more.
+                        let a = if style.aliased {
+                            if a >= 128 {
+                                1.0
+                            } else {
+                                continue;
+                            }
+                        } else {
+                            a as f32 / 255.0
+                        };
+                        b.set(px_x, px_y, mix(bg, color, a));
                     }
                 }
             }
@@ -333,6 +345,7 @@ impl Font {
                         let a = boost((third(s0) + third(s0 + 1) + third(s0 + 2)) / 3.0);
                         [a; 3]
                     };
+                    let a = if style.aliased { a.map(|v| if v >= 0.5 { 1.0 } else { 0.0 }) } else { a };
                     if a.iter().all(|&v| v < 1.0 / 255.0) {
                         continue;
                     }
@@ -481,6 +494,7 @@ pub(crate) mod tests {
             (0..120).flat_map(|x| (0..24).map(move |y| (x, y))).map(|(x, y)| 255 - (b.get(x, y).unwrap() & 0xff) as i32).sum::<i32>()
         };
         let plain = draw(TextStyle::default());
+        let all_or_nothing_of = |b: &Bitmap| (0..120).all(|x| (0..24).all(|y| matches!(b.get(x, y), Some(0xffffff | 0x000000))));
         let same = |a: &Bitmap, b: &Bitmap| (0..120).all(|x| (0..24).all(|y| a.get(x, y) == b.get(x, y)));
         assert!(same(&plain, &draw(TextStyle::default())), "the same every time");
         let even = draw(TextStyle { even_spacing: true, ..TextStyle::default() });
@@ -488,6 +502,10 @@ pub(crate) mod tests {
         let lcd = draw(TextStyle { cleartype: true, ..TextStyle::default() });
         let fringed = (0..120).any(|x| (0..24).any(|y| lcd.get(x, y).is_some_and(|p| (p >> 16 & 0xff) != (p & 0xff))));
         assert!(fringed, "the colour parts of an edge differ");
+        let hard = draw(TextStyle { aliased: true, ..TextStyle::default() });
+        let all_or_nothing = (0..120).all(|x| (0..24).all(|y| matches!(hard.get(x, y), Some(0xffffff | 0x000000))));
+        assert!(all_or_nothing && !same(&plain, &hard), "without antialiasing every pixel is ink or paper");
+        assert!(!all_or_nothing_of(&plain), "and the plain way has edges in between");
         let strong = draw(TextStyle { stronger: true, ..TextStyle::default() });
         assert!(ink(&strong) > ink(&plain), "thin strokes are darker: {} against {}", ink(&strong), ink(&plain));
     }

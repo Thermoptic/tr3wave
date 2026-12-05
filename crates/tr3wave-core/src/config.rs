@@ -197,6 +197,8 @@ settings! {
     font_even_spacing: bool = false,
     /// Text: ClearType-style edges, using the red, green and blue parts of each pixel of an LCD screen.
     font_cleartype: bool = false,
+    /// Text: edges smoothed by antialiasing; off, every pixel of a letter is ink or none (for pixel fonts).
+    font_antialias: bool = true,
     /// Text: thin strokes drawn darker, so that small letters stay distinct.
     font_stronger: bool = false,
     /// Save Quick Playlist: the parts of the file name, in order (`playlist,tracks,date`).

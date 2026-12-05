@@ -310,6 +310,7 @@ pub enum Flag {
     KeepScanOpen,
     EnqueueDefault,
     HideExt,
+    Antialias,
     EvenSpacing,
     ClearType,
     StrongerText,
@@ -335,6 +336,7 @@ impl Flag {
             Flag::KeepScanOpen => "Keep the ReplayGain scan window open",
             Flag::EnqueueDefault => "Enqueue as default action",
             Flag::HideExt => "Hide file extension",
+            Flag::Antialias => "Antialiasing",
             Flag::EvenSpacing => "Even letter spacing",
             Flag::ClearType => "ClearType-style text",
             Flag::StrongerText => "Stronger text",
@@ -360,6 +362,7 @@ impl Flag {
             Flag::GlobalHotkeys => "Control the player from any program",
             Flag::KeepScanOpen => "It stays when the scan is done",
             Flag::HideExt => "Names in the folder tree lose .mp3 and the like",
+            Flag::Antialias => "Smooth edges; off keeps pixel fonts sharp",
             Flag::EvenSpacing => "Letters on thirds of a pixel, so none run together",
             Flag::ClearType => "Sharper edges on an LCD screen, from its red, green and blue parts",
             Flag::StrongerText => "Thin strokes drawn darker, so small letters stay distinct",
@@ -394,6 +397,7 @@ impl Flag {
             Flag::KeepScanOpen => &mut s.rg_scan_keep_open,
             Flag::EnqueueDefault => &mut s.enqueue_default,
             Flag::HideExt => &mut s.ml_hide_ext,
+            Flag::Antialias => &mut s.font_antialias,
             Flag::EvenSpacing => &mut s.font_even_spacing,
             Flag::ClearType => &mut s.font_cleartype,
             Flag::StrongerText => &mut s.font_stronger,
@@ -992,7 +996,7 @@ impl Preferences {
                     // How the letters are drawn: the plain way unless one of these is switched on.
                     form.add_on(page, Rect::new(x0, y, cw, 20), Widget::Label { text: "TEXT RENDERING".into(), dim: true });
                     y += 26;
-                    let flags = [Flag::EvenSpacing, Flag::ClearType, Flag::StrongerText];
+                    let flags = [Flag::Antialias, Flag::EvenSpacing, Flag::ClearType, Flag::StrongerText];
                     let top = y;
                     y = card(&mut form, page, x0, y, cw, flags.len() as i32);
                     for (n, &f) in flags.iter().enumerate() {

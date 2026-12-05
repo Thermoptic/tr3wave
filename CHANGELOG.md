@@ -8,6 +8,8 @@ All notable changes to tr3wave are documented here. The format follows
 
 ### Added
 
+- **Antialiasing** under Preferences > Font > Text rendering. It is on, as before; off, every pixel of a
+  letter is all ink or none, which keeps pixel fonts sharp.
 - **Notices**: what you do in the player is said in the toolbar, where the folder's path is. The path gives
   way and the text is typed out letter by letter, very fast, in the accent colour, stays for three seconds and
   then the path comes back. Examples: *Shuffle enabled*, *Track added to bookmarks*, *Playlist copied to
