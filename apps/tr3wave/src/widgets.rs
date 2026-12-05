@@ -5,7 +5,6 @@
 //! the pop-up menus. Coordinates are dialog pixels, as at ×1; a [`Pen`]
 //! draws them at the size of the skin's windows.
 
-use crate::menu::FONT_PX;
 use crate::pen::Pen;
 use crate::theme::{
     ACCENT, ACCENT_DARK, ACCENT_SOFT, BORDER, BUTTON as BUTTON_FACE, DIM, ON_DARK, PANEL, RADIUS_BUTTON, SCROLL, TEXT, WINDOW,
@@ -988,14 +987,14 @@ impl<A: Copy + PartialEq> Form<A> {
             match w {
                 Widget::Label { text, dim } => {
                     let t = pen.fit(text, r.w);
-                    pen.text(r.x, r.y + (r.h - FONT_PX as i32) / 2 - 1, &t, if *dim { DIM() } else { TEXT() }, r.x, r.w);
+                    pen.text(r.x, r.y + (r.h - crate::pen::size()) / 2 - 1, &t, if *dim { DIM() } else { TEXT() }, r.x, r.w);
                 }
                 Widget::Heading { text } => {
                     // Regular weight, led by a dot in the accent colour.
                     const DOT: i32 = 9;
                     let gap = DOT + 9;
                     let t = pen.fit(text, r.w - gap);
-                    let y = r.y + (r.h - FONT_PX as i32) / 2 - 1;
+                    let y = r.y + (r.h - crate::pen::size()) / 2 - 1;
                     pen.round(r.x, r.y + (r.h - DOT) / 2, DOT, DOT, DOT / 2, ACCENT());
                     pen.text(r.x + gap, y, &t, TEXT(), r.x + gap, r.w - gap);
                 }
@@ -1092,7 +1091,7 @@ fn sunken(pen: &mut Pen, r: Rect, focused: bool) {
 }
 
 fn text_y(r: Rect) -> i32 {
-    r.y + (r.h - FONT_PX as i32) / 2 - 1
+    r.y + (r.h - crate::pen::size()) / 2 - 1
 }
 
 fn draw_input(pen: &mut Pen, r: Rect, text: &str, cursor: usize, focused: bool) {
@@ -1127,7 +1126,7 @@ fn draw_list(pen: &mut Pen, r: Rect, rows: &[String], selected: Option<usize>, s
         if sel {
             pen.round(r.x + 3, y, r.w - 6, ROW_H, RADIUS_BUTTON, if focused { ACCENT_SOFT() } else { mix(ACCENT_SOFT(), FIELD_BG(), 0.5) });
         }
-        let ty = y + (ROW_H - FONT_PX as i32) / 2 - 1;
+        let ty = y + (ROW_H - crate::pen::size()) / 2 - 1;
         match row.split_once('\t') {
             // A row with a tab has two columns: the second starts at 60 % of the width.
             Some((left, right)) => {
@@ -1224,7 +1223,7 @@ fn draw_options(pen: &mut Pen, r: Rect, options: &[String], selected: usize, sta
             pen.round(r.x + 3, y, text_w - 1, ROW_H, RADIUS_BUTTON, ACCENT_SOFT());
         }
         let t = pen.fit(option, text_w - 8);
-        pen.text(r.x + 5, y + (ROW_H - FONT_PX as i32) / 2 - 1, &t, TEXT(), r.x + 2, text_w);
+        pen.text(r.x + 5, y + (ROW_H - crate::pen::size()) / 2 - 1, &t, TEXT(), r.x + 2, text_w);
     }
 }
 
@@ -1298,12 +1297,12 @@ fn draw_chips(pen: &mut Pen, r: Rect, parts: &[(String, [u32; 2])], on: &[usize]
         }
         pen.round(s.x, s.y, s.w, s.h, 10, *bg);
         let text = pen.fit(label, s.w - 38);
-        pen.text(s.x + 12, s.y + (s.h - FONT_PX as i32) / 2 - 1, &text, *ink, s.x, s.w - 28);
-        pen.text(s.x + s.w - 20, s.y + (s.h - FONT_PX as i32) / 2 - 1, "×", *ink, s.x, s.w);
+        pen.text(s.x + 12, s.y + (s.h - crate::pen::size()) / 2 - 1, &text, *ink, s.x, s.w - 28);
+        pen.text(s.x + s.w - 20, s.y + (s.h - crate::pen::size()) / 2 - 1, "×", *ink, s.x, s.w);
     }
     if on.is_empty() {
         let s = chip_slot(r, false, 0);
-        pen.text(s.x + 2, s.y + (s.h - FONT_PX as i32) / 2 - 1, "Nothing yet: pick a part below.", DIM(), r.x, r.w);
+        pen.text(s.x + 2, s.y + (s.h - crate::pen::size()) / 2 - 1, "Nothing yet: pick a part below.", DIM(), r.x, r.w);
     }
     let below_y = r.y + CHIP_PAD + CHIP_HEAD + 2 * (CHIP_H + CHIP_GAP) + 6;
     head(pen, below_y - CHIP_HEAD + 1, "CLICK TO ADD");
@@ -1312,11 +1311,11 @@ fn draw_chips(pen: &mut Pen, r: Rect, parts: &[(String, [u32; 2])], on: &[usize]
         let s = chip_slot(r, true, m);
         pen.panel(s.x, s.y, s.w, s.h, 10, mix(FIELD_BG(), BG(), 0.5), BORDER());
         let text = pen.fit(&format!("+ {}", parts[id].0), s.w - 20);
-        pen.text(s.x + 12, s.y + (s.h - FONT_PX as i32) / 2 - 1, &text, TEXT(), s.x, s.w - 8);
+        pen.text(s.x + 12, s.y + (s.h - crate::pen::size()) / 2 - 1, &text, TEXT(), s.x, s.w - 8);
     }
     if off.is_empty() {
         let s = chip_slot(r, true, 0);
-        pen.text(s.x + 2, s.y + (s.h - FONT_PX as i32) / 2 - 1, "All parts are in use.", DIM(), r.x, r.w);
+        pen.text(s.x + 2, s.y + (s.h - crate::pen::size()) / 2 - 1, "All parts are in use.", DIM(), r.x, r.w);
     }
 }
 
@@ -1330,7 +1329,7 @@ fn draw_preview(pen: &mut Pen, r: Rect, lines: &[(String, String)]) {
     let half = (r.w - 32 - 24) / 2;
     let widest = lines.iter().map(|(from, _)| pen.width(from)).max().unwrap_or(0).min(half);
     for (k, (from, to)) in lines.iter().enumerate() {
-        let y = r.y + 8 + k as i32 * step + (step - FONT_PX as i32) / 2 - 1;
+        let y = r.y + 8 + k as i32 * step + (step - crate::pen::size()) / 2 - 1;
         let from = pen.fit(from, half);
         pen.text(r.x + 16, y, &from, DIM(), r.x + 8, r.w - 16);
         let arrow_x = r.x + 16 + widest + 12;
@@ -1382,13 +1381,13 @@ fn draw_caption(pen: &mut Pen, r: Rect, title: &str, desc: &str, indent: i32, en
     let w = r.w - 18 - indent;
     let title = pen.fit(title, w);
     if desc.is_empty() {
-        pen.text(x, r.y + (r.h - FONT_PX as i32) / 2 - 1, &title, ink, r.x, r.w);
+        pen.text(x, r.y + (r.h - crate::pen::size()) / 2 - 1, &title, ink, r.x, r.w);
         return;
     }
-    let y = r.y + (r.h - 2 * FONT_PX as i32 - 4) / 2 - 1;
+    let y = r.y + (r.h - 2 * crate::pen::size() - 4) / 2 - 1;
     pen.text(x, y, &title, ink, r.x, r.w);
     let desc = pen.fit(desc, w);
-    pen.text(x, y + FONT_PX as i32 + 4, &desc, DIM(), r.x, r.w);
+    pen.text(x, y + crate::pen::size() + 4, &desc, DIM(), r.x, r.w);
 }
 
 fn draw_switch(pen: &mut Pen, r: Rect, label: &str, desc: &str, on: bool, indent: bool, enabled: bool) {
@@ -1505,10 +1504,10 @@ fn draw_check(pen: &mut Pen, r: Rect, label: &str, checked: bool, enabled: bool)
 }
 
 fn draw_group(pen: &mut Pen, r: Rect, label: &str) {
-    let top = r.y + FONT_PX as i32 / 2;
+    let top = r.y + crate::pen::size() / 2;
     pen.panel(r.x, top, r.w, r.h - (top - r.y), RADIUS_PANEL_GROUP, BG(), BORDER());
     let tw = pen.width(label);
-    pen.fill(r.x + 8, r.y, tw + 6, FONT_PX as i32 + 2, BG());
+    pen.fill(r.x + 8, r.y, tw + 6, crate::pen::size() + 2, BG());
     pen.text(r.x + 11, r.y - 1, label, DIM(), r.x, r.w);
 }
 
@@ -1519,7 +1518,7 @@ fn draw_image(pen: &mut Pen, r: Rect, image: Option<&Bitmap>, note: &str) {
             sunken(pen, r, false);
             let t = pen.fit(note, r.w - 8);
             let tw = pen.width(&t);
-            pen.text(r.x + (r.w - tw) / 2, r.y + r.h / 2 - FONT_PX as i32 / 2, &t, DIM(), r.x, r.w);
+            pen.text(r.x + (r.w - tw) / 2, r.y + r.h / 2 - crate::pen::size() / 2, &t, DIM(), r.x, r.w);
         }
     }
 }

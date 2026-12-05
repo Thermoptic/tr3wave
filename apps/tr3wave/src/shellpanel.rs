@@ -102,7 +102,7 @@ impl PanelHost {
             last_click: None,
             opened: Instant::now(),
         };
-        host.render(font);
+        host.render(font, model.settings().menu_font_px);
         Some(host)
     }
 
@@ -111,7 +111,8 @@ impl PanelHost {
     }
 
     /// Draws the form, in a window as big as the form now needs.
-    pub fn render(&mut self, font: &mut Font) {
+    /// `text_px` is the size of the text, the player's "Menu size".
+    pub fn render(&mut self, font: &mut Font, text_px: i32) {
         self.pct = ((self.window.scale_factor() * 100.0).round() as i32).clamp(100, 300);
         let form = self.panel.form();
         let (w, h) = (screen(self.pct, form.w), screen(self.pct, form.h));
@@ -119,7 +120,9 @@ impl PanelHost {
             self.frame = Bitmap::new(w, h, 0);
             let _ = self.window.request_inner_size(PhysicalSize::new(w as u32, h as u32));
         }
+        crate::pen::set_size(text_px);
         self.panel.form().draw(&mut Pen::new(&mut self.frame, font, self.pct));
+        crate::pen::set_size(crate::menu::FONT_PX as i32);
         // The window's own edge, with the corners the present step makes round.
         let radius = screen(self.pct, WINDOW_RADIUS);
         let edge = tr3wave_draw::bitmap::mix(crate::theme::WINDOW(), crate::theme::TEXT(), 0.24);
@@ -138,7 +141,7 @@ impl PanelHost {
         if let WindowEvent::KeyboardInput { event, .. } = &ev {
             if let (ElementState::Pressed, PhysicalKey::Code(code)) = (event.state, event.physical_key) {
                 if self.panel.raw_key(code, (mods.control_key(), mods.shift_key(), mods.alt_key()), model) {
-                    self.render(font);
+                    self.render(font, model.settings().menu_font_px);
                     return Outcome::Open;
                 }
             }
@@ -147,14 +150,14 @@ impl PanelHost {
         let out = match ev {
             WindowEvent::CloseRequested => Event::Cancel,
             WindowEvent::RedrawRequested | WindowEvent::ScaleFactorChanged { .. } | WindowEvent::Resized(_) => {
-                self.render(font);
+                self.render(font, model.settings().menu_font_px);
                 return Outcome::Open;
             }
             WindowEvent::CursorMoved { position, .. } => {
                 self.cursor = (dialog(self.pct, position.x as i32), dialog(self.pct, position.y as i32));
                 let dragged = self.panel.form_mut().drag(self.cursor.0, self.cursor.1);
                 if self.panel.mouse_drag(self.cursor.0, self.cursor.1) || dragged {
-                    self.render(font);
+                    self.render(font, model.settings().menu_font_px);
                 }
                 return Outcome::Open;
             }
@@ -197,7 +200,7 @@ impl PanelHost {
         if !self.panel.handle(out, model) {
             return Outcome::Closed;
         }
-        self.render(font);
+        self.render(font, model.settings().menu_font_px);
         Outcome::Open
     }
 }
@@ -220,6 +223,25 @@ mod tests {
         let mut frame = Bitmap::new(form.w, form.h, 0);
         form.draw(&mut Pen::new(&mut frame, &mut font, 100));
         frame
+    }
+
+    #[test]
+    fn the_text_of_a_dialog_has_the_size_of_the_menu_size_setting() {
+        let model = Model::for_tests();
+        let dark = |px: i32| {
+            let panel = Panel::open(PanelKind::Preferences, &model);
+            let mut font = Font::load("Segoe UI");
+            let form = panel.form();
+            let mut frame = Bitmap::new(form.w, form.h, 0xffffff);
+            crate::pen::set_size(px);
+            form.draw(&mut Pen::new(&mut frame, &mut font, 100));
+            crate::pen::set_size(crate::menu::FONT_PX as i32);
+            (0..form.w)
+                .flat_map(|x| (0..form.h).map(move |y| (x, y)))
+                .map(|(x, y)| 255 - (frame.get(x, y).unwrap() & 0xff) as u64)
+                .sum::<u64>()
+        };
+        assert!(dark(18) > dark(12), "bigger text puts more ink in the dialog");
     }
 
     #[test]

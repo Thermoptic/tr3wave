@@ -6,6 +6,11 @@ All notable changes to tr3wave are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The dialogs (Preferences, Copy playlist to device, Folders & Groups and the rest) use the **Menu size** of
+  Preferences > Font for their text, as the menus do.
+
 ## [1.3.0] - 2026-12-05
 
 ### Added

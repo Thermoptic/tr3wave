@@ -1110,7 +1110,7 @@ impl ShellWindow {
         if crate::theme::current().name != crate::theme::THEMES[crate::theme::index_of(&self.model.settings().theme)].name {
             crate::theme::set(&self.model.settings().theme);
             for p in &mut self.panels {
-                p.render(&mut self.font);
+                p.render(&mut self.font, self.model.settings().menu_font_px);
             }
             self.redraw();
         }
@@ -1119,7 +1119,7 @@ impl ShellWindow {
             self.font_name = self.model.settings().font_family.clone();
             self.font = Font::load(&self.font_name);
             for p in &mut self.panels {
-                p.render(&mut self.font);
+                p.render(&mut self.font, self.model.settings().menu_font_px);
             }
         }
         // The dialogs follow what the model does: the playing track, a scan.
@@ -1129,7 +1129,7 @@ impl ShellWindow {
         }
         for p in &mut self.panels {
             if p.panel.refresh(&self.model) {
-                p.render(&mut self.font);
+                p.render(&mut self.font, self.model.settings().menu_font_px);
             }
         }
         self.panels.retain(|p| !p.panel.wants_close());
@@ -1238,7 +1238,7 @@ impl ApplicationHandler<AppEvent> for ShellWindow {
             AppEvent::Dialog(r) if matches!(r.kind, crate::dialogs::DialogKind::PickCover { .. }) => {
                 if let (Some(p), Some(f)) = (self.panels.iter_mut().find(|p| p.panel.kind() == PanelKind::FileInfo), r.values.first()) {
                     p.panel.cover_picked(std::path::Path::new(f));
-                    p.render(&mut self.font);
+                    p.render(&mut self.font, self.model.settings().menu_font_px);
                 }
             }
             AppEvent::Dialog(r) => self.model.on_dialog(r),
