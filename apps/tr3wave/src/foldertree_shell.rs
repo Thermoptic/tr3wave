@@ -183,7 +183,9 @@ impl FolderTree {
             } else {
                 (Icon::Note, ACCENT())
             };
-            icon_at(frame, icons, pct, icon, row.x + 8, row, 18, ink);
+            // The heart's shape sits a little further left in its square than the note's: 2 pixels right of it.
+            let nudge = if icon == Icon::HeartFill { 2 } else { 0 };
+            icon_at(frame, icons, pct, icon, row.x + 8 + nudge, row, 18, ink);
             let name_x = row.x + 8 + 18 + 8;
             let date_w = cols.iter().find(|c| c.0 == SortBy::Date).map_or(0, |c| c.2);
             let mut name_w = (row.w - (name_x - row.x) - date_w - 6).max(0);
