@@ -8,6 +8,7 @@ All notable changes to tr3wave are documented here. The format follows
 
 ### Added
 
+- A track that is a bookmark has a full heart in the folder column instead of the note.
 - **Enqueue as default action** under Preferences > Playback. When it is on, Enter and a double click on a
   track in the folder column add it to the end of the playlist without clearing it or starting to play, and
   Shift+Enter plays instead. It is off to begin with. It replaces the old "enqueue" box under Media Library,

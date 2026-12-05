@@ -349,6 +349,11 @@ impl FolderTree {
         }
     }
 
+    /// Whether the file at `path` is one of the player's bookmarks: the list shows it with a heart.
+    pub fn is_bookmark(&self, path: &str) -> bool {
+        self.bookmarks.iter().any(|b| b.0 == path)
+    }
+
     /// The tracks played lately (newest first); the right list shows them
     /// while the History folder is on screen.
     pub fn set_history(&mut self, list: Vec<(String, String)>) {
@@ -1346,6 +1351,16 @@ impl FolderTree {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_file_is_a_bookmark_when_its_path_is_in_the_bookmarks() {
+        let mut t = FolderTree::default();
+        t.set_bookmarks(vec![("/music/a.mp3".into(), "Alpha".into())]);
+        assert!(t.is_bookmark("/music/a.mp3"));
+        assert!(!t.is_bookmark("/music/b.mp3"));
+        t.set_bookmarks(vec![]);
+        assert!(!t.is_bookmark("/music/a.mp3"), "taken away again");
+    }
+
     use super::*;
 
     const R: Rect = rect(0, 0, 500, 300);

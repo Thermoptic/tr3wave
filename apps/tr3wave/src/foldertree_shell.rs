@@ -177,6 +177,9 @@ impl FolderTree {
                 (Icon::Folder, mix(ACCENT(), PANEL(), 0.3))
             } else if is_list(e) {
                 (Icon::Note, DIM())
+            } else if self.is_bookmark(&e.path) {
+                // A track that is a bookmark has a full heart, as the player bar's heart is when it plays.
+                (Icon::HeartFill, ACCENT())
             } else {
                 (Icon::Note, ACCENT())
             };
