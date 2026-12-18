@@ -378,7 +378,7 @@ impl FolderTree {
         }
     }
 
-    fn showing_bookmarks(&self) -> bool {
+    pub fn showing_bookmarks(&self) -> bool {
         self.dir.as_deref().and_then(Path::to_str).is_some_and(is_bookmarks)
     }
 
@@ -1855,6 +1855,33 @@ y.ogg
         assert_eq!(t.key(AT, Key::Enter, true), (true, Some(Command::LibraryOpenOther)));
         assert_eq!(t.key(AT, Key::Char('x'), false), (false, None), "no search here");
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_track_in_the_bookmarks_folder_can_be_taken_out_of_the_bookmarks_and_the_folder_has_a_proper_name() {
+        use crate::model::AddMode;
+        let mut m = crate::model::Model::for_tests();
+        m.set_library_type(true);
+        m.library.tree.set_items(vec![Item::Folder { path: BOOKMARKS.into(), name: String::new(), child: false }]);
+        m.add_now(vec!["/music/1.mp3".into(), "/music/2.mp3".into()], AddMode::Append);
+        m.playlist.select_range(0, 1);
+        m.exec(Command::BookmarkSelected);
+        assert_eq!(m.bookmarks_len(), 2);
+        let label = |m: &crate::model::Model, starts: &str| m.library_menu().into_iter().map(|i| i.label).find(|l| l.starts_with(starts));
+        // The left column: the folder is called Bookmarks, not by its inner path.
+        let (x, y) = left(0, 60);
+        m.library.press_right(AT, x, y);
+        assert_eq!(label(&m, "Remove “").as_deref(), Some("Remove “Bookmarks” from the list"));
+        assert!(label(&m, "Remove from").is_none(), "nothing to take out of the bookmarks there");
+        // The middle column: a track of the folder.
+        let p = Parts::new(AT, false);
+        let (x, y) = row(&p, 0);
+        m.library.press_right(AT, x, y);
+        assert_eq!(label(&m, "Remove from").as_deref(), Some("Remove from Bookmarks"));
+        assert!(label(&m, "Remove “").is_none(), "and not the folder");
+        m.exec(Command::LibraryRemoveBookmark);
+        assert_eq!(m.bookmarks_len(), 1, "the track picked is out of the bookmarks");
+        assert_eq!(m.library.tree.jump_rows().len(), 1, "and out of the list");
     }
 
     #[test]

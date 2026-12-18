@@ -1032,6 +1032,31 @@ impl Model {
         }
     }
 
+    #[cfg(test)]
+    pub fn bookmarks_len(&self) -> usize {
+        self.bookmarks.len()
+    }
+
+    /// Takes the tracks picked in the Bookmarks folder of the library out of the bookmarks.
+    fn remove_picked_bookmarks(&mut self) {
+        if !self.library.tree.showing_bookmarks() {
+            return;
+        }
+        let picked = self.library.picked();
+        let before = self.bookmarks.len();
+        self.bookmarks.retain(|b| !picked.contains(&b.location));
+        let removed = before - self.bookmarks.len();
+        if removed > 0 {
+            self.save_bookmarks();
+            self.show_bookmarks_in_library();
+            self.flash(if removed == 1 {
+                "Track removed from bookmarks".to_string()
+            } else {
+                format!("{removed} tracks removed from bookmarks")
+            });
+        }
+    }
+
     /// Gives the Media Library's Bookmarks folder the bookmarks as they are now.
     fn show_bookmarks_in_library(&mut self) {
         let list = self.bookmarks.iter().map(|b| (b.location.clone(), bookmark_label(b))).collect();
@@ -1505,6 +1530,7 @@ impl Model {
             C::LibraryAddFolder => self.request_dialog(DialogKind::LibraryFolder),
             C::LibraryRescan => self.library_rescan(),
             C::LibraryRemoveFolder => self.library_remove_folder(),
+            C::LibraryRemoveBookmark => self.remove_picked_bookmarks(),
             C::Plugins => {}
             C::EqPresetLoad => self.request_dialog(DialogKind::EqLoadPreset { auto: false }),
             C::EqPresetSave => self.request_dialog(DialogKind::EqSavePreset { auto: false }),

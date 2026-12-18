@@ -1014,11 +1014,22 @@ impl Model {
             items.push(MenuItem::cmd("Show in the file manager", "", Command::LibraryReveal));
             items.push(MenuItem::cmd("Copy as files", "", Command::LibraryCopyFiles));
         }
+        // The Bookmarks folder lists the bookmarks: a track picked there can be taken out of them.
+        if self.library.tree_mode && self.library.tree.on_files() && self.library.tree.showing_bookmarks() {
+            items.push(MenuItem::cmd("Remove from Bookmarks", "", Command::LibraryRemoveBookmark));
+        }
         // In the folder tree only the left column removes a folder: a right click on a track does not.
         let removable = !self.library.tree_mode || self.library.tree.left_has_focus();
         if let Some(folder) = self.library.folder().filter(|_| removable) {
             let what = if self.library.tree_mode { "from the list" } else { "from the library" };
-            items.push(MenuItem::cmd(&format!("Remove “{}” {what}", folder_label(folder)), "", Command::LibraryRemoveFolder));
+            let name = if crate::foldertree::is_bookmarks(folder) {
+                "Bookmarks".to_string()
+            } else if crate::foldertree::is_history(folder) {
+                "History".to_string()
+            } else {
+                folder_label(folder)
+            };
+            items.push(MenuItem::cmd(&format!("Remove “{name}” {what}"), "", Command::LibraryRemoveFolder));
         }
         items
     }

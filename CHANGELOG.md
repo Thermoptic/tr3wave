@@ -8,6 +8,8 @@ All notable changes to tr3wave are documented here. The format follows
 
 ### Added
 
+- **Remove from Bookmarks** in the right-click menu of a track in the Bookmarks folder (middle column): the
+  picked tracks are taken out of the bookmarks.
 - A **cross** at the right of the Jump button closes the search bar.
 - A **double click on a folder in the left column** opens it out or folds it in.
 - **Drag tracks onto a playlist file**: pick tracks in the playlist (right column), drag them over an `.m3u` or
@@ -21,7 +23,8 @@ All notable changes to tr3wave are documented here. The format follows
 ### Changed
 
 - "Remove … from the list" is in the right-click menu of the left column (a folder or empty space) only, not
-  when you right-click a track in the middle column.
+  when you right-click a track in the middle column. For the Bookmarks and History folders it says their
+  names, not "tr3wave:bookmarks".
 - Shuffle and Repeat in the player bar are much fainter when off, so it is easy to see when they are on.
 - The dialogs (Preferences, Copy playlist to device, Folders & Groups and the rest) use the **Menu size** of
   Preferences > Font for their text, as the menus do.

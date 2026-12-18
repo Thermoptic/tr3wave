@@ -123,6 +123,7 @@ commands! {
     SwitchColumnLeft = 50059,
     UndoClearPlaylist = 50060,
     PlSaveQuick = 50047,
+    LibraryRemoveBookmark = 50061,
 }
 
 #[cfg(test)]
