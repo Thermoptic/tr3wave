@@ -232,10 +232,12 @@ pub fn draw(frame: &mut Bitmap, font: &mut Font, icons: &Icons, pct: i32, bar: R
         let px = screen(pct, size);
         icons.draw(frame, icon, s.x + (s.w - px) / 2, s.y + (s.h - px) / 2, px, color);
     };
-    icon_in(frame, l.shuffle, Icon::Shuffle, ICON, if v.shuffle { ACCENT() } else { DIM() });
+    // A switch that is off is faint, well apart from the same icon when it is on.
+    let off = tr3wave_draw::bitmap::mix(DIM(), PANEL(), 0.6);
+    icon_in(frame, l.shuffle, Icon::Shuffle, ICON, if v.shuffle { ACCENT() } else { off });
     icon_in(frame, l.prev, Icon::Prev, ICON, TEXT());
     icon_in(frame, l.next, Icon::Next, ICON, TEXT());
-    icon_in(frame, l.repeat, Icon::Repeat, ICON, if v.repeat { ACCENT() } else { DIM() });
+    icon_in(frame, l.repeat, Icon::Repeat, ICON, if v.repeat { ACCENT() } else { off });
     let p = on_screen(pct, l.play);
     crate::theme::set_flow(flow);
     gfx::disc(frame, p.x, p.y, p.w, ACCENT());

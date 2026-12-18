@@ -20,6 +20,7 @@ All notable changes to tr3wave are documented here. The format follows
 
 ### Changed
 
+- Shuffle and Repeat in the player bar are much fainter when off, so it is easy to see when they are on.
 - The dialogs (Preferences, Copy playlist to device, Folders & Groups and the rest) use the **Menu size** of
   Preferences > Font for their text, as the menus do.
 
