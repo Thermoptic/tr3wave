@@ -393,6 +393,16 @@ pub enum Tool {
     Clear,
 }
 
+/// Playlist rows being carried by the mouse.
+pub struct Ghost {
+    /// Where the pointer is, in dialog pixels.
+    pub at: (i32, i32),
+    /// What letting go would do, written next to the icon; none when it would do nothing special.
+    pub text: Option<String>,
+    /// Whether letting go would do that (false: it cannot, and the icon is dimmed).
+    pub ok: bool,
+}
+
 /// What the window shows, apart from its frame.
 pub struct Content<'a> {
     pub bar: &'a BarView,
@@ -412,6 +422,8 @@ pub struct Content<'a> {
     pub tab: Option<(f32, f32)>,
     /// The playlist row that tracks carried over it would go in front of.
     pub drop_at: Option<usize>,
+    /// Playlist rows carried by the mouse: drawn at the pointer, on top of everything but the menu.
+    pub ghost: Option<Ghost>,
     /// A menu that is open, drawn on top of everything.
     pub menu: Option<&'a OpenMenu>,
     /// The widths of the folder and contents columns as dragged (0: automatic).
@@ -452,6 +464,7 @@ impl<'a> Content<'a> {
             focus: Focus::Library,
             tab: None,
             drop_at: None,
+            ghost: None,
             menu: None,
             cols: (0, 0),
             sizes: (12, 12, 12),
@@ -678,6 +691,9 @@ pub fn render(w: i32, h: i32, pct: i32, font: &mut Font, icons: &Icons, c: &Cont
     if let Some(menu) = c.menu {
         menu.draw(&mut frame, font, icons, pct);
     }
+    if let Some(g) = &c.ghost {
+        draw_ghost(&mut frame, font, icons, pct, g, c.sizes.0);
+    }
     if !c.maximized {
         // The window's own edge, with the corners the present step makes round.
         let edge = tr3wave_draw::bitmap::mix(WINDOW(), TEXT(), 0.24);
@@ -685,6 +701,34 @@ pub fn render(w: i32, h: i32, pct: i32, font: &mut Font, icons: &Icons, c: &Cont
     }
     crate::pen::set_size(crate::menu::FONT_PX as i32);
     frame
+}
+
+/// The little note carried by the pointer, with what letting go would do beside it.
+fn draw_ghost(frame: &mut Bitmap, font: &mut Font, icons: &Icons, pct: i32, g: &Ghost, text_px: i32) {
+    let (w, h) = (frame.w, frame.h);
+    let icon = screen(pct, 18);
+    let (x, y) = (screen(pct, g.at.0 + 14), screen(pct, g.at.1 + 14));
+    let ink = if g.ok { ACCENT() } else { DIM() };
+    crate::pen::set_size(text_px);
+    let (pill_w, text) = match &g.text {
+        Some(t) => {
+            let mut pen = Pen::new(frame, font, pct);
+            let tw = screen(pct, pen.width(t));
+            (icon + tw + screen(pct, 24), Some(t))
+        }
+        None => (icon + screen(pct, 12), None),
+    };
+    let pill_h = screen(pct, 28);
+    // Inside the window, whatever the pointer is near.
+    let (x, y) = (x.min(w - pill_w - 2).max(2), y.min(h - pill_h - 2).max(2));
+    gfx::panel(frame, x, y, pill_w, pill_h, screen(pct, RADIUS_BUTTON), PANEL(), if g.ok { ACCENT() } else { BORDER() });
+    icons.draw(frame, Icon::Note, x + screen(pct, 6), y + (pill_h - icon) / 2, icon, ink);
+    if let Some(t) = text {
+        let mut pen = Pen::new(frame, font, pct);
+        let tx = (x + icon + screen(pct, 12)) as f32 / pct as f32 * 100.0;
+        let ty = (y as f32 / pct as f32 * 100.0) as i32 + (28 - crate::pen::size()) / 2 - 1;
+        pen.text(tx as i32, ty, t, if g.ok { TEXT() } else { DIM() }, 0, 4000);
+    }
 }
 
 /// The search bar at the foot of a column: the field, with a cursor, and the Jump button.
@@ -1018,6 +1062,32 @@ mod tests {
         };
         assert_eq!(tint(Focus::Playlist), Some(ACCENT_SOFT()), "shown when the playlist has the keys");
         assert_ne!(tint(Focus::Library), Some(ACCENT_SOFT()), "kept but not shown when the other column has them");
+    }
+
+    #[test]
+    fn carried_rows_show_a_note_at_the_pointer_and_what_letting_go_does() {
+        let (tree, pl, view, bar) = (FolderTree::default(), Playlist::new(), PlView::default(), BarView::sample());
+        let mut font = Font::load("Segoe UI");
+        let mut draw = |ghost, pct| {
+            let content = Content { ghost, ..Content::new(&bar, &tree, &pl, &view) };
+            render(1000, 600, pct, &mut font, &Icons::new(), &content)
+        };
+        let plain = draw(None, 100);
+        let differs = |a: &Bitmap, b: &Bitmap| {
+            (0..a.w).flat_map(|x| (0..a.h).map(move |y| (x, y))).filter(|&(x, y)| a.get(x, y) != b.get(x, y)).count()
+        };
+        let bare = draw(Some(Ghost { at: (300, 200), text: None, ok: true }), 100);
+        let add = draw(Some(Ghost { at: (300, 200), text: Some("Add track to m3u".into()), ok: true }), 100);
+        let no = draw(Some(Ghost { at: (300, 200), text: Some("Can't add to this file".into()), ok: false }), 100);
+        assert!(differs(&plain, &bare) > 100, "a note is drawn");
+        assert!(differs(&plain, &add) > differs(&plain, &bare) + 300, "with words beside it");
+        assert!(differs(&add, &no) > 200, "and another look when it cannot be done");
+        let edge = draw(Some(Ghost { at: (995, 595), text: Some("Add track to m3u".into()), ok: true }), 200);
+        assert!(differs(&draw(None, 200), &edge) > 100, "kept inside the window at the corner too");
+        if std::env::var_os("TR3WAVE_SHOW").is_some() {
+            let _ = add.save_png(std::path::Path::new("C:/Users/thund/AppData/Local/Temp/ghost-add.png"));
+            let _ = no.save_png(std::path::Path::new("C:/Users/thund/AppData/Local/Temp/ghost-no.png"));
+        }
     }
 
     #[test]

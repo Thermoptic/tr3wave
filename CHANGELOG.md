@@ -12,7 +12,9 @@ All notable changes to tr3wave are documented here. The format follows
   `.m3u8` file in the folder column (it is outlined) and let go: the tracks are added at the end of that file,
   which is otherwise left as it is (comments, line ends, encoding). A track the file has already is not
   added twice, and a notice says what happened (*Added 3 tracks to Mix.m3u*). Other playlist formats come
-  later.
+  later. While you drag, a small note follows the pointer; over a playlist file it says *Add track to m3u*,
+  over anything that cannot be added to (a track, a folder) it says *Can't add to this file* and letting go
+  does nothing.
 
 ### Changed
 

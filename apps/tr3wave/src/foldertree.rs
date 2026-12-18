@@ -240,6 +240,8 @@ pub struct FolderTree {
     anchor: usize,
     /// The playlist file (a row of the right list) that playlist rows carried by the mouse are over.
     drop_row: Option<usize>,
+    /// The carried rows are over a row that cannot be added to (a track, a folder, a PLS file).
+    drop_refused: bool,
     /// First visible row of the roots and of the entries.
     scroll: [usize; 2],
     focus: Option<List>,
@@ -1162,9 +1164,20 @@ impl FolderTree {
     /// M3U8 file there as the place to let go, if there is one.
     pub fn carry_over(&mut self, at: Place, over: Option<(i32, i32)>) {
         let p = Parts::new(at, false);
-        self.drop_row = over
-            .and_then(|(x, y)| self.row_at(&p, List::Tracks, x, y))
-            .filter(|&n| !self.showing_bookmarks() && !self.showing_history() && self.entries.get(n).is_some_and(is_appendable));
+        let row = over.and_then(|(x, y)| self.row_at(&p, List::Tracks, x, y));
+        let virtual_list = self.showing_bookmarks() || self.showing_history();
+        self.drop_row = row.filter(|&n| !virtual_list && self.entries.get(n).is_some_and(is_appendable));
+        self.drop_refused = row.is_some() && self.drop_row.is_none();
+    }
+
+    /// What letting go would do with the carried rows: `Some(true)` add them to the file under them,
+    /// `Some(false)` nothing, the row cannot be added to, `None` not over a row at all.
+    pub fn carry_verdict(&self) -> Option<bool> {
+        if self.drop_row.is_some() {
+            Some(true)
+        } else {
+            self.drop_refused.then_some(false)
+        }
     }
 
     /// The file the carried rows would be added to if let go now.
@@ -1175,6 +1188,7 @@ impl FolderTree {
     /// Nothing is carried over the list any more.
     pub fn carry_ended(&mut self) {
         self.drop_row = None;
+        self.drop_refused = false;
     }
 
     pub fn press_right(&mut self, at: Place, x: i32, y: i32) {
@@ -1703,9 +1717,11 @@ y.ogg
         let (x, y) = at("mix.m3u8");
         t.carry_over(AT, Some((x, y)));
         assert_eq!(t.drop_target(), Some(root.join("mix.m3u8").to_string_lossy().into_owned()), "an M3U8 file is a target");
+        assert_eq!(t.carry_verdict(), Some(true));
         let (x, y) = at("a.mp3");
         t.carry_over(AT, Some((x, y)));
         assert_eq!(t.drop_target(), None, "a track is not");
+        assert_eq!(t.carry_verdict(), Some(false), "and the pointer is told so");
         let (x, y) = at("old.pls");
         t.carry_over(AT, Some((x, y)));
         assert_eq!(t.drop_target(), None, "nor is a PLS file, yet");
@@ -1716,6 +1732,7 @@ y.ogg
         t.carry_over(AT, Some((x, y)));
         t.carry_over(AT, None);
         assert_eq!(t.drop_target(), None, "and the mouse that leaves the list leaves it");
+        assert_eq!(t.carry_verdict(), None, "with nothing said");
         t.carry_over(AT, Some((x, y)));
         t.carry_ended();
         assert_eq!(t.drop_target(), None);

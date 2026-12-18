@@ -14,7 +14,7 @@ use crate::panels::PanelKind;
 use crate::pen::dialog;
 use crate::platform::Surface;
 use crate::scale::Scale;
-use crate::shell::{self, Content, Corner, Edge, Focus, Layout, Nav, Tool, WinBtn, MIN_SIZE, WINDOW_RADIUS};
+use crate::shell::{self, Content, Corner, Edge, Focus, Ghost, Layout, Nav, Tool, WinBtn, MIN_SIZE, WINDOW_RADIUS};
 use crate::shellbar::{BarLayout, BarView, Hit};
 use crate::shellmenu::{self, Click, OpenMenu};
 use crate::shellpanel::{Outcome, PanelHost};
@@ -732,6 +732,16 @@ impl ShellWindow {
         } else {
             self.vis_last = None;
         }
+        // Playlist rows carried by the mouse: a note at the pointer, and what letting go would do.
+        let ghost = self.pl_drag.as_ref().filter(|d| d.moved).map(|_| {
+            let n = self.model.playlist.selected_count();
+            let (text, ok) = match self.model.library.tree.carry_verdict() {
+                Some(true) => (Some(if n == 1 { "Add track to m3u".to_string() } else { format!("Add {n} tracks to m3u") }), true),
+                Some(false) => (Some("Can't add to this file".to_string()), false),
+                None => (None, true),
+            };
+            Ghost { at: self.cursor, text, ok }
+        });
         let view = BarView::of(&self.model);
         let playing = self.model.playlist.current_entry().map(|e| e.location.clone());
         // A notice (what was just done) is typed out where the path is, for a few seconds.
@@ -741,6 +751,7 @@ impl ShellWindow {
         self.pl.clamp(self.model.playlist.len(), page);
         let content = Content {
             drop_at,
+            ghost,
             bar: &view,
             seeking: self.seeking,
             tree: &self.model.library.tree,
