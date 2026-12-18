@@ -1213,6 +1213,11 @@ impl FolderTree {
             if let Some(row) = self.left_rows().get(n).cloned() {
                 self.select_row(&row);
             }
+        } else if p.views.contains(x, y) {
+            // Empty space in the left list: the menu is the left list's.
+            self.focus = Some(List::Views);
+        } else if p.table.rows.contains(x, y) {
+            self.focus = Some(List::Tracks);
         }
     }
 
@@ -1849,6 +1854,29 @@ y.ogg
         assert_eq!(t.key(AT, Key::Enter, false), (true, Some(Command::LibraryOpen)), "on a file it plays");
         assert_eq!(t.key(AT, Key::Enter, true), (true, Some(Command::LibraryOpenOther)));
         assert_eq!(t.key(AT, Key::Char('x'), false), (false, None), "no search here");
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn remove_folder_is_in_the_menu_of_the_left_column_only() {
+        let mut m = crate::model::Model::for_tests();
+        let (root, _) = music("menu-remove");
+        m.set_library_type(true);
+        m.library_add_folder(&root.to_string_lossy());
+        let has_remove = |m: &crate::model::Model| m.library_menu().iter().any(|i| i.label.starts_with("Remove"));
+        let (x, y) = left(0, 60);
+        m.library.press_right(AT, x, y);
+        assert!(has_remove(&m), "a right click on a folder of the left column");
+        let p = Parts::new(AT, false);
+        // Empty space under the folders of the left column.
+        m.library.press_right(AT, p.views.x + 20, p.views.y + 8 * p.row_h);
+        assert!(has_remove(&m), "and on empty space there");
+        // A row of the middle column.
+        let (x, y) = row(&p, 1);
+        m.library.press_right(AT, x, y);
+        assert!(!has_remove(&m), "but not on a track in the middle column");
+        m.library.press_right(AT, p.table.rows.x + 20, p.table.rows.y + 12 * p.row_h);
+        assert!(!has_remove(&m), "nor on empty space there");
         let _ = std::fs::remove_dir_all(root);
     }
 

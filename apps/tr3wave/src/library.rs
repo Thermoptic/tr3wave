@@ -1014,7 +1014,9 @@ impl Model {
             items.push(MenuItem::cmd("Show in the file manager", "", Command::LibraryReveal));
             items.push(MenuItem::cmd("Copy as files", "", Command::LibraryCopyFiles));
         }
-        if let Some(folder) = self.library.folder() {
+        // In the folder tree only the left column removes a folder: a right click on a track does not.
+        let removable = !self.library.tree_mode || self.library.tree.left_has_focus();
+        if let Some(folder) = self.library.folder().filter(|_| removable) {
             let what = if self.library.tree_mode { "from the list" } else { "from the library" };
             items.push(MenuItem::cmd(&format!("Remove “{}” {what}", folder_label(folder)), "", Command::LibraryRemoveFolder));
         }

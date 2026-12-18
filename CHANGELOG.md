@@ -20,6 +20,8 @@ All notable changes to tr3wave are documented here. The format follows
 
 ### Changed
 
+- "Remove … from the list" is in the right-click menu of the left column (a folder or empty space) only, not
+  when you right-click a track in the middle column.
 - Shuffle and Repeat in the player bar are much fainter when off, so it is easy to see when they are on.
 - The dialogs (Preferences, Copy playlist to device, Folders & Groups and the rest) use the **Menu size** of
   Preferences > Font for their text, as the menus do.
