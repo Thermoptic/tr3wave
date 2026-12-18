@@ -170,6 +170,12 @@ impl FolderTree {
                 // A soft tint, no edge.
                 gfx::fill_round(frame, s.x, s.y, s.w, s.h, screen(pct, RADIUS_BUTTON), ACCENT_SOFT());
             }
+            // The playlist file that carried playlist rows would be added to: an outline round the row.
+            if self.drop_row == Some(n) {
+                let s = on_screen(pct, rect(row.x, row.y + 1, row.w, row.h - 2));
+                gfx::fill_round(frame, s.x, s.y, s.w, s.h, screen(pct, RADIUS_BUTTON), ACCENT_SOFT());
+                gfx::stroke_round(frame, s.x, s.y, s.w, s.h, screen(pct, RADIUS_BUTTON), screen(pct, 2).max(1), ACCENT());
+            }
             let now = playing == Some(e.path.as_str());
             let (icon, ink) = if e.up {
                 (Icon::ChevronUp, DIM())

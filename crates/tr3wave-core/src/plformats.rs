@@ -286,6 +286,66 @@ pub fn write_file(path: &Path, items: &[Item]) -> io::Result<()> {
     crate::config::write_atomic(path, text.as_bytes())
 }
 
+/// What [`append_m3u`] did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Appended {
+    /// Items written at the end of the file.
+    pub added: usize,
+    /// Items left out because the file had them already (or they came twice).
+    pub skipped: usize,
+}
+
+/// How a location is compared to find one the playlist has already.
+fn same_key(location: &str) -> String {
+    let l = location.replace('\\', "/");
+    if cfg!(windows) {
+        l.to_lowercase()
+    } else {
+        l
+    }
+}
+
+/// Adds `items` at the end of the M3U or M3U8 file at `path`, and leaves the rest of the file as it
+/// is: its other lines, its line ends and its encoding. An item the file has already is left out.
+/// Locations are written as the player writes them when it saves a playlist (relative to the file's
+/// folder when they are inside it). An old M3U in a legacy character set gets only plain ASCII added.
+pub fn append_m3u(path: &Path, items: &[Item]) -> io::Result<Appended> {
+    let invalid = |why: &str| io::Error::new(io::ErrorKind::InvalidInput, why.to_string());
+    if !matches!(PlaylistFormat::from_path(path), Some(PlaylistFormat::M3u | PlaylistFormat::M3u8)) {
+        return Err(invalid("only .m3u and .m3u8 files can be added to"));
+    }
+    let old = std::fs::read(path)?;
+    let mut seen: std::collections::HashSet<String> = read_file(path)?.iter().map(|i| same_key(&i.location)).collect();
+    let fresh: Vec<&Item> = items.iter().filter(|i| seen.insert(same_key(&i.location))).collect();
+    let skipped = items.len() - fresh.len();
+    if fresh.is_empty() {
+        return Ok(Appended { added: 0, skipped });
+    }
+    let eol = if old.windows(2).any(|w| w == b"\r\n") { "\r\n" } else { "\n" };
+    let mut text = String::new();
+    if old.iter().all(|b| b.is_ascii_whitespace()) {
+        text.push_str(&format!("#EXTM3U{eol}"));
+    } else if !old.ends_with(b"\n") {
+        text.push_str(eol);
+    }
+    for it in fresh.iter() {
+        if it.title.is_some() || it.length_ms.is_some() {
+            let secs = it.length_ms.map(|l| (l / 1000) as i64).unwrap_or(-1);
+            let title = it.title.as_deref().unwrap_or("").replace(['\r', '\n'], " ");
+            text.push_str(&format!("#EXTINF:{secs},{title}{eol}"));
+        }
+        text.push_str(&relative_or_absolute(&it.location, path.parent()));
+        text.push_str(eol);
+    }
+    if std::str::from_utf8(&old).is_err() && !text.is_ascii() {
+        return Err(invalid("the file is not UTF-8, and the names have letters it cannot hold"));
+    }
+    let mut data = old;
+    data.extend_from_slice(text.as_bytes());
+    crate::config::write_atomic(path, &data)?;
+    Ok(Appended { added: fresh.len(), skipped })
+}
+
 /// A playlist as a web page: numbered titles with their lengths, and the
 /// total, in the player's colours ("Generate HTML playlist").
 pub fn html(items: &[Item]) -> String {
@@ -313,6 +373,67 @@ pub fn items_from_entries(entries: &[Entry]) -> Vec<Item> {
 
 #[cfg(test)]
 mod tests {
+
+    fn temp(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("tr3wave-append-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn item(location: &str, title: Option<&str>) -> Item {
+        Item { location: location.into(), title: title.map(String::from), length_ms: Some(61_000) }
+    }
+
+    #[test]
+    fn tracks_are_added_at_the_end_and_nothing_else_in_the_file_changes() {
+        let dir = temp("end");
+        let list = dir.join("mix.m3u8");
+        let old = "#EXTM3U\r\n# my comment\r\n#EXTINF:10,Old\r\nold.mp3";
+        std::fs::write(&list, old).unwrap();
+        let inside = dir.join("new.mp3").to_string_lossy().into_owned();
+        let got = append_m3u(&list, &[item(&inside, Some("New")), item("/elsewhere/other.mp3", None)]).unwrap();
+        assert_eq!(got, Appended { added: 2, skipped: 0 });
+        let text = std::fs::read_to_string(&list).unwrap();
+        assert!(text.starts_with(old), "what was there is untouched: {text:?}");
+        assert!(
+            text.contains("\r\n#EXTINF:61,New\r\nnew.mp3\r\n"),
+            "the line ends are the file's own, and a path inside the folder is relative: {text:?}"
+        );
+        assert!(text.ends_with("/elsewhere/other.mp3\r\n") || text.ends_with("\\elsewhere\\other.mp3\r\n"));
+        let items = read_file(&list).unwrap();
+        assert_eq!(items.len(), 3, "and it reads back as three");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_track_the_file_has_already_is_left_out_and_an_empty_file_gets_a_header() {
+        let dir = temp("dups");
+        let list = dir.join("a.m3u");
+        std::fs::write(&list, "").unwrap();
+        let a = dir.join("a.mp3").to_string_lossy().into_owned();
+        let got = append_m3u(&list, &[item(&a, None), item(&a, None)]).unwrap();
+        assert_eq!(got, Appended { added: 1, skipped: 1 }, "twice in one go is once");
+        assert!(std::fs::read_to_string(&list).unwrap().starts_with("#EXTM3U\n"));
+        let before = std::fs::read(&list).unwrap();
+        let again = append_m3u(&list, &[item(&a, None)]).unwrap();
+        assert_eq!(again, Appended { added: 0, skipped: 1 });
+        assert_eq!(std::fs::read(&list).unwrap(), before, "nothing was written");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn other_formats_and_legacy_files_with_odd_letters_are_refused() {
+        let dir = temp("refuse");
+        let pls = dir.join("a.pls");
+        std::fs::write(&pls, "[playlist]\n").unwrap();
+        assert!(append_m3u(&pls, &[item("/m/a.mp3", None)]).is_err());
+        let old = dir.join("old.m3u");
+        std::fs::write(&old, b"#EXTM3U\n/m/caf\xe9.mp3\n").unwrap();
+        assert!(append_m3u(&old, &[item("/m/Sj\u{f6}.mp3", None)]).is_err(), "a legacy file cannot hold what is not ASCII");
+        assert_eq!(append_m3u(&old, &[item("/m/plain.mp3", None)]).unwrap().added, 1, "plain names are fine");
+        let _ = std::fs::remove_dir_all(dir);
+    }
     use super::*;
 
     #[test]

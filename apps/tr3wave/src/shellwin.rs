@@ -1002,10 +1002,15 @@ impl ShellWindow {
     fn release(&mut self) {
         if let Some(drag) = self.pl_drag.take() {
             if drag.moved {
+                // Let go over a playlist file in the folder column, the rows are added to it.
+                if let Some(file) = self.model.library.tree.drop_target() {
+                    self.model.add_picked_to_file(&file);
+                }
                 // Let go over the playlist, the rows stand where the line was; anywhere else, they stay.
-                if let Some(at) = self.drag_drop_index() {
+                else if let Some(at) = self.drag_drop_index() {
                     self.model.move_selected_to(at);
                 }
+                self.model.library.tree.carry_ended();
             } else if self.model.playlist.selected_count() > 1 {
                 // Pressed and let go on one of several picked rows: just that row is picked.
                 self.pl.click(&mut self.model.playlist, drag.row, false, false, false);
@@ -1328,6 +1333,10 @@ impl ApplicationHandler<AppEvent> for ShellWindow {
                     if self.pl_drag.as_ref().is_some_and(|d| d.moved) {
                         let (l, len) = (self.playlist_layout(), self.model.playlist.len());
                         self.pl.edge_scroll(&l, len, y);
+                        // Over a playlist file in the folder column, the rows would be added to it.
+                        let over = self.layout().contents.contains(x, y).then_some((x, y));
+                        let place = self.layout().tree_place();
+                        self.model.library.tree.carry_over(place, over);
                     }
                     self.redraw();
                 } else if self.lib_held {

@@ -1835,6 +1835,25 @@ impl Model {
         }
     }
 
+    /// Adds the picked rows of the playlist at the end of the M3U or M3U8 file `path`, and says what came of it.
+    pub fn add_picked_to_file(&mut self, path: &str) {
+        let entries: Vec<Entry> =
+            self.playlist.selected_indices().into_iter().filter_map(|i| self.playlist.entries().get(i).cloned()).collect();
+        let name = Path::new(path).file_name().unwrap_or_default().to_string_lossy().into_owned();
+        if entries.is_empty() {
+            return;
+        }
+        let items = plformats::items_from_entries(&entries);
+        let tracks = |n: usize| format!("{n} {}", if n == 1 { "track" } else { "tracks" });
+        match plformats::append_m3u(Path::new(path), &items) {
+            Ok(done) if done.added == 0 => self.flash(format!("Already in {name}")),
+            Ok(done) if done.skipped == 0 => self.flash(format!("Added {} to {name}", tracks(done.added))),
+            Ok(done) => self.flash(format!("Added {} to {name} ({} already there)", tracks(done.added), done.skipped)),
+            Err(e) => self.flash(format!("Could not add to {name}: {e}")),
+        }
+        self.library.tree.reload();
+    }
+
     pub fn sort_menu(&self) -> Vec<MenuItem> {
         use Command as C;
         vec![
@@ -2198,6 +2217,38 @@ mod tests {
         let playing = m.playlist.current_entry().map(|e| e.display.clone());
         m.sort_playlist(PlSort::Name, true);
         assert_eq!(m.playlist.current_entry().map(|e| e.display.clone()), playing);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn picked_playlist_rows_are_added_to_an_m3u_file_and_the_notice_says_how_many() {
+        let dir = std::env::temp_dir().join(format!("tr3wave-addto-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let list = dir.join("mix.m3u");
+        std::fs::write(&list, "#EXTM3U\n").unwrap();
+        let mut m = Model::for_tests();
+        let songs = (1..=3)
+            .map(|i| Item {
+                location: dir.join(format!("{i}.mp3")).to_string_lossy().into_owned(),
+                title: Some(format!("Song {i}")),
+                length_ms: None,
+            })
+            .collect();
+        m.on_expanded(songs, AddMode::Append);
+        m.playlist.select_all(false);
+        m.playlist.select_range(0, 1);
+        m.add_picked_to_file(&list.to_string_lossy());
+        assert_eq!(m.notice.as_ref().map(|n| n.0.as_str()), Some("Added 2 tracks to mix.m3u"));
+        assert_eq!(plformats::read_file(&list).unwrap().len(), 2);
+        m.playlist.select_range(0, 2);
+        m.add_picked_to_file(&list.to_string_lossy());
+        assert_eq!(m.notice.as_ref().map(|n| n.0.as_str()), Some("Added 1 track to mix.m3u (2 already there)"));
+        m.playlist.select_range(2, 2);
+        m.add_picked_to_file(&list.to_string_lossy());
+        assert_eq!(m.notice.as_ref().map(|n| n.0.as_str()), Some("Already in mix.m3u"));
+        assert_eq!(plformats::read_file(&list).unwrap().len(), 3);
+        assert_eq!(m.playlist.len(), 3, "the playlist itself is not touched");
         let _ = std::fs::remove_dir_all(dir);
     }
 

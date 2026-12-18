@@ -6,6 +6,14 @@ All notable changes to tr3wave are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Drag tracks onto a playlist file**: pick tracks in the playlist (right column), drag them over an `.m3u` or
+  `.m3u8` file in the folder column (it is outlined) and let go: the tracks are added at the end of that file,
+  which is otherwise left as it is (comments, line ends, encoding). A track the file has already is not
+  added twice, and a notice says what happened (*Added 3 tracks to Mix.m3u*). Other playlist formats come
+  later.
+
 ### Changed
 
 - The dialogs (Preferences, Copy playlist to device, Folders & Groups and the rest) use the **Menu size** of

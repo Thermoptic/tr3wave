@@ -238,6 +238,8 @@ pub struct FolderTree {
     selected: Vec<bool>,
     cursor: usize,
     anchor: usize,
+    /// The playlist file (a row of the right list) that playlist rows carried by the mouse are over.
+    drop_row: Option<usize>,
     /// First visible row of the roots and of the entries.
     scroll: [usize; 2],
     focus: Option<List>,
@@ -271,6 +273,16 @@ fn is_audio(path: &Path) -> bool {
 /// Whether the row is a playlist file.
 fn is_list(e: &Entry) -> bool {
     !e.dir && tr3wave_core::plformats::is_playlist(&e.file)
+}
+
+/// Whether tracks can be added to this row: an M3U or M3U8 file.
+fn is_appendable(e: &Entry) -> bool {
+    !e.dir
+        && !e.up
+        && matches!(
+            tr3wave_core::plformats::PlaylistFormat::from_path(Path::new(&e.file)),
+            Some(tr3wave_core::plformats::PlaylistFormat::M3u | tr3wave_core::plformats::PlaylistFormat::M3u8)
+        )
 }
 
 /// The name of the last part of `path`.
@@ -1146,6 +1158,25 @@ impl FolderTree {
         self.focus == Some(List::Tracks) && self.selected.contains(&true)
     }
 
+    /// Playlist rows carried by the mouse are at (`x`, `y`) (`None`: not over this list): marks the M3U or
+    /// M3U8 file there as the place to let go, if there is one.
+    pub fn carry_over(&mut self, at: Place, over: Option<(i32, i32)>) {
+        let p = Parts::new(at, false);
+        self.drop_row = over
+            .and_then(|(x, y)| self.row_at(&p, List::Tracks, x, y))
+            .filter(|&n| !self.showing_bookmarks() && !self.showing_history() && self.entries.get(n).is_some_and(is_appendable));
+    }
+
+    /// The file the carried rows would be added to if let go now.
+    pub fn drop_target(&self) -> Option<String> {
+        self.drop_row.and_then(|n| self.entries.get(n)).map(|e| e.path.clone())
+    }
+
+    /// Nothing is carried over the list any more.
+    pub fn carry_ended(&mut self) {
+        self.drop_row = None;
+    }
+
     pub fn press_right(&mut self, at: Place, x: i32, y: i32) {
         let p = Parts::new(at, false);
         if let Some(n) = self.row_at(&p, List::Tracks, x, y) {
@@ -1657,6 +1688,37 @@ y.ogg
         assert_eq!(names(&t), ["Albums", "a", "Z"], "Backspace goes up too, and the picked folder has no ..");
         assert_eq!(t.key(AT, Key::Backspace, false), (true, None));
         assert_eq!(names(&t).len(), 3, "it stays in the picked folder");
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn carried_playlist_rows_can_be_let_go_on_an_m3u_file_and_on_nothing_else() {
+        let (root, mut t) = music("carry");
+        std::fs::write(root.join("mix.m3u8"), "#EXTM3U\n").unwrap();
+        std::fs::write(root.join("old.pls"), "[playlist]\n").unwrap();
+        t.reload();
+        let p = Parts::new(AT, false);
+        let spots: Vec<(String, (i32, i32))> = t.entries.iter().enumerate().map(|(n, e)| (e.file.clone(), row(&p, n))).collect();
+        let at = |name: &str| spots.iter().find(|s| s.0 == name).unwrap_or_else(|| panic!("no {name} in {spots:?}")).1;
+        let (x, y) = at("mix.m3u8");
+        t.carry_over(AT, Some((x, y)));
+        assert_eq!(t.drop_target(), Some(root.join("mix.m3u8").to_string_lossy().into_owned()), "an M3U8 file is a target");
+        let (x, y) = at("a.mp3");
+        t.carry_over(AT, Some((x, y)));
+        assert_eq!(t.drop_target(), None, "a track is not");
+        let (x, y) = at("old.pls");
+        t.carry_over(AT, Some((x, y)));
+        assert_eq!(t.drop_target(), None, "nor is a PLS file, yet");
+        let (x, y) = at("Albums");
+        t.carry_over(AT, Some((x, y)));
+        assert_eq!(t.drop_target(), None, "nor a folder");
+        let (x, y) = at("mix.m3u8");
+        t.carry_over(AT, Some((x, y)));
+        t.carry_over(AT, None);
+        assert_eq!(t.drop_target(), None, "and the mouse that leaves the list leaves it");
+        t.carry_over(AT, Some((x, y)));
+        t.carry_ended();
+        assert_eq!(t.drop_target(), None);
         let _ = std::fs::remove_dir_all(root);
     }
 
