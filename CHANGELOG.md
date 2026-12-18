@@ -6,6 +6,8 @@ All notable changes to tr3wave are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-18
+
 ### Added
 
 - **Remove from Bookmarks** in the right-click menu of a track in the Bookmarks folder (middle column): the
