@@ -1087,7 +1087,16 @@ impl FolderTree {
                 let row = self.left_rows()[n].clone();
                 self.toggle_row(&row);
             } else {
+                let row = self.left_rows()[n].clone();
+                // A group opens or folds at the first click already; the second of a double click would undo it.
+                if double && matches!(row, LeftRow::Item(i) if matches!(self.items.get(i), Some(Item::Group { .. }))) {
+                    return Reaction::default();
+                }
                 self.pick_row(n);
+                // A double click on a folder opens it out in the list or folds it in.
+                if double && self.row_has_kids(&row) {
+                    self.toggle_row(&row);
+                }
             }
             return Reaction::default();
         }
@@ -1902,6 +1911,20 @@ y.ogg
         t.toggle_row(&LeftRow::Item(0));
         assert_eq!(t.left_rows(), [LeftRow::Item(0)], "folding the top in hides what is under it");
         assert_eq!(t.current_row(&t.left_rows()), Some(0), "the added folder is lit while its folder is out of sight");
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_double_click_on_a_folder_in_the_left_list_opens_it_out_and_folds_it_in() {
+        let (root, mut t) = music("double-left");
+        assert_eq!(t.left_rows().len(), 1, "closed at first");
+        let (x, y) = left(0, 60);
+        t.press(AT, x, y, false, false, false);
+        t.press(AT, x, y, false, false, true);
+        assert_eq!(t.left_rows().len(), 2, "the double click opened it out");
+        t.press(AT, x, y, false, false, false);
+        t.press(AT, x, y, false, false, true);
+        assert_eq!(t.left_rows().len(), 1, "and the next one folded it in");
         let _ = std::fs::remove_dir_all(root);
     }
 

@@ -167,10 +167,16 @@ impl Layout {
         Some(Rect::new(panel.x + 8, panel.y + panel.h - 8 - find::BAR_H, panel.w - 16, find::BAR_H))
     }
 
-    /// The Jump button at the right end of the search bar.
+    /// The Jump button, left of the close button at the right end of the search bar.
     pub fn find_button(&self) -> Option<Rect> {
         let b = self.find_bar()?;
-        Some(Rect::new(b.x + b.w - find::BUTTON_W, b.y, find::BUTTON_W, b.h))
+        Some(Rect::new(b.x + b.w - find::BAR_H - 6 - find::BUTTON_W, b.y, find::BUTTON_W, b.h))
+    }
+
+    /// The cross at the very end of the search bar: closes it.
+    pub fn find_close(&self) -> Option<Rect> {
+        let b = self.find_bar()?;
+        Some(Rect::new(b.x + b.w - find::BAR_H, b.y, find::BAR_H, b.h))
     }
 
     /// Where the folder tree's two lists are: the rows of the left column,
@@ -619,8 +625,8 @@ pub fn render(w: i32, h: i32, pct: i32, font: &mut Font, icons: &Icons, c: &Cont
     });
     c.tree.draw_shell(&mut frame, font, icons, pct, l.tree_place(), c.playing, mid);
     shellplaylist::draw(&mut frame, font, icons, pct, l.playlist_panel(), c.playlist, c.pl_view, c.is_playing, c.drop_at, pl);
-    if let (Some(f), Some(bar), Some(button)) = (c.find, l.find_bar(), l.find_button()) {
-        draw_find(&mut frame, font, pct, bar, button, f);
+    if let (Some(f), Some(bar), Some(button), Some(close)) = (c.find, l.find_bar(), l.find_button(), l.find_close()) {
+        draw_find(&mut frame, font, icons, pct, bar, button, close, f);
     }
 
     // Menu bar: the names, side by side; the one whose menu is open is lit.
@@ -731,9 +737,14 @@ fn draw_ghost(frame: &mut Bitmap, font: &mut Font, icons: &Icons, pct: i32, g: &
     }
 }
 
-/// The search bar at the foot of a column: the field, with a cursor, and the Jump button.
-fn draw_find(frame: &mut Bitmap, font: &mut Font, pct: i32, bar: Rect, button: Rect, f: &Find) {
-    let field = Rect::new(bar.x, bar.y, bar.w - button.w - 6, bar.h);
+/// The search bar at the foot of a column: the field, with a cursor, the Jump button and a cross that closes it.
+#[allow(clippy::too_many_arguments)]
+fn draw_find(frame: &mut Bitmap, font: &mut Font, icons: &Icons, pct: i32, bar: Rect, button: Rect, close: Rect, f: &Find) {
+    let field = Rect::new(bar.x, bar.y, button.x - 6 - bar.x, bar.h);
+    let c = on_screen(pct, close);
+    gfx::fill_round(frame, c.x, c.y, c.w, c.h, screen(pct, RADIUS_BUTTON), BUTTON());
+    let size = screen(pct, 14);
+    icons.draw(frame, Icon::Close, c.x + (c.w - size) / 2, c.y + (c.h - size) / 2, size, DIM());
     let s = on_screen(pct, field);
     gfx::panel(frame, s.x, s.y, s.w, s.h, screen(pct, RADIUS_BUTTON), PANEL(), ACCENT());
     let b = on_screen(pct, button);

@@ -902,6 +902,9 @@ impl ShellWindow {
         if layout.find_button().is_some_and(|b| b.contains(x, y)) {
             return self.commit_find();
         }
+        if layout.find_close().is_some_and(|b| b.contains(x, y)) {
+            return self.close_find();
+        }
         if layout.add_button().contains(x, y) {
             return self.model.exec(Command::LibraryAddFolder);
         }

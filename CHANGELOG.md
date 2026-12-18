@@ -8,6 +8,8 @@ All notable changes to tr3wave are documented here. The format follows
 
 ### Added
 
+- A **cross** at the right of the Jump button closes the search bar.
+- A **double click on a folder in the left column** opens it out or folds it in.
 - **Drag tracks onto a playlist file**: pick tracks in the playlist (right column), drag them over an `.m3u` or
   `.m3u8` file in the folder column (it is outlined) and let go: the tracks are added at the end of that file,
   which is otherwise left as it is (comments, line ends, encoding). A track the file has already is not
